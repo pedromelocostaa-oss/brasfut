@@ -17,7 +17,17 @@
   // e roda com margem quase zero, então o bicho a cada resultado somava duas folhas e meia por ano
   // e deixava 102 dos 156 clubes no vermelho, contra 25 sem ele. Medido em quatro carreiras.
   const BICHO = { V: 0.06, E: 0.025 };
-  function bicho(wb, res) { return Math.round(wb * (BICHO[res] || 0) / 1000) * 1000; }
+  // Política de bicho: o técnico decide quanto paga de prêmio por resultado.
+  // Mais bicho pesa no caixa mas levanta a moral do elenco; menos bicho economiza
+  // e esfria o grupo com o tempo. O índice fica em st.bicho (1 = padrão, o de hoje).
+  const BICHO_POL = [
+    { k: 'sem', nome: 'Sem bicho', mult: 0, moralV: -3, moralSem: -1, desc: 'Não paga prêmio. Economiza tudo, mas o elenco esfria aos poucos.' },
+    { k: 'padrao', nome: 'Padrão', mult: 1, moralV: 0, moralSem: 0, desc: 'O prêmio de sempre: 6% da folha por vitória, 2,5% por empate.' },
+    { k: 'reforcado', nome: 'Reforçado', mult: 1.6, moralV: 2, moralSem: 0, desc: 'Paga mais por resultado. O grupo joga mais ligado.' },
+    { k: 'turbinado', nome: 'Turbinado', mult: 2.5, moralV: 4, moralSem: 1, desc: 'Prêmio pesado. Moral lá em cima, mas cuidado com o caixa.' },
+  ];
+  function bichoPol(st) { const i = st && st.bicho != null ? st.bicho : 1; return BICHO_POL[i] || BICHO_POL[1]; }
+  function bicho(wb, res, mult) { return Math.round(wb * (BICHO[res] || 0) * (mult == null ? 1 : mult) / 1000) * 1000; }
 
   // ---------- Passe de Técnico ----------
   // A primeira meia temporada é de graça: estadual inteiro e os 19 jogos do primeiro turno.
@@ -204,7 +214,7 @@
   // primeira data em que o clube do jogador entra em campo
   function primeiraData(st, id) { for (let w = 0; w < WEEKS; w++) { if (C.fixturesOf(st.comp, w).some(m => m.h === id || m.a === id)) return w; } return 0; }
   function newCareer(seed, clubId, coachName, persona) {
-    const st = { v: 3, seed, year: 2026, round: 0, coach: { name: coachName || 'Técnico', persona, xp: 0, level: 1, club: clubId }, clubs: {}, players: {}, rosters: {}, comp: null, results: [], news: [], achievements: {}, finance: [], market: { neg: {}, offers: [], auction: null, auctionsDone: [] }, stats: { winStreak: 0, unbeaten: 0, clean: 0 }, history: [], morale: 55, board: { conf: 60 }, lineup: null, lastMatch: null, objectives: [], customForms: [], fired: false, seasonOver: false };
+    const st = { v: 3, seed, year: 2026, round: 0, coach: { name: coachName || 'Técnico', persona, xp: 0, level: 1, club: clubId }, clubs: {}, players: {}, rosters: {}, comp: null, results: [], news: [], achievements: {}, finance: [], market: { neg: {}, offers: [], auction: null, auctionsDone: [] }, stats: { winStreak: 0, unbeaten: 0, clean: 0 }, history: [], morale: 55, board: { conf: 60 }, lineup: null, lastMatch: null, objectives: [], customForms: [], fired: false, seasonOver: false, bicho: 1 };
     const rng = rngFor(st, 'gen');
     let id = 1;
     const REAL = (typeof window !== 'undefined' && window.REAL_ROSTERS) || (typeof globalThis !== 'undefined' && globalThis.REAL_ROSTERS) || null;
@@ -363,6 +373,7 @@
   }
   function migrate(st) {
     if (st.coach) { life(st); if (st.lineup && !st.lineup.takers) st.lineup.takers = {}; if (!st.customForms) st.customForms = []; }
+    if (st.bicho == null) st.bicho = 1;
     Object.values(st.players || {}).forEach(p => { if (Array.isArray(p.at)) E.normAt(p); });
     Object.values(st.infra || {}).forEach(inf => (inf.prospects || []).forEach(p => { if (Array.isArray(p.at)) E.normAt(p); }));
     // loja antiga com estoque: devolve o estoque pelo custo e passa para a loja sem estoque
@@ -631,6 +642,8 @@
       res = gf > ga ? 'V' : gf < ga ? 'D' : 'E';
       xp = Math.round(((res === 'V' ? 30 : res === 'E' ? 12 : 5) + obj.done.length * 20) * xpMult(st));
       st.morale = Math.max(20, Math.min(92, st.morale + (res === 'V' ? 8 : res === 'E' ? 1 : -7 * (course(st, 'grupo') ? 0.7 : 1)))); st.morale += (55 - st.morale) * 0.08;
+      // bicho: prêmio generoso levanta a moral, bicho curto esfria o grupo
+      const bp = bichoPol(st); st.morale = Math.max(20, Math.min(92, st.morale + bp.moralSem + (res === 'V' ? bp.moralV : 0)));
       st.stats.winStreak = res === 'V' ? st.stats.winStreak + 1 : 0;
       st.stats.unbeaten = res !== 'D' ? st.stats.unbeaten + 1 : 0;
       st.stats.clean = ga === 0 ? st.stats.clean + 1 : 0;
@@ -684,7 +697,7 @@
     Object.values(st.clubs).forEach(c => {
       if (c.div === 'X') return;
       const isUser = c.id === me; const wbNow = (payday || resOf[c.id]) ? wageBill(st, c.id) : 0; const wb = payday ? wbNow : 0;
-      const prem = (isUser && resOf[c.id]) ? bicho(wbNow, resOf[c.id]) : 0;
+      const prem = (isUser && resOf[c.id]) ? bicho(wbNow, resOf[c.id], bichoPol(st).mult) : 0;
       let gate = 0;
       if (homeGame[c.id]) {
         const cw = crowd(st, c.id, homeGame[c.id]); gate = cw.gate;
@@ -1853,6 +1866,6 @@
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { BICHO, bicho, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

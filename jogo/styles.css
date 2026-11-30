@@ -801,3 +801,32 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 .sync-pill.ativo { background: var(--ouro-suave); color: var(--ambar); }
 .sync-pill.erro { background: var(--cartao-suave); color: var(--cartao); }
 .head .sync-pill { margin-left: auto; }
+
+/* ---------- Estrutura: cor honesta, barra de nivel, veredito ---------- */
+.fin .nx-cost { display: block; color: var(--ambar); font-weight: 700; font-size: .92em; }
+.nivbar { display: inline-flex; gap: 3px; }
+.nivbar i { width: 18px; height: 9px; border-radius: 3px; background: var(--sup2); border: 1px solid var(--linha); }
+.nivbar i.on { background: var(--ouro); border-color: var(--ouro); }
+.valep { display: flex; gap: 9px; align-items: flex-start; margin: 2px 0 12px; font-size: 13px; line-height: 1.45; }
+.valep > span:last-child { color: var(--tinta2); min-width: 0; }
+.verdi { flex: none; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 3px 9px; border-radius: 7px; white-space: nowrap; }
+.verdi.sim { color: var(--verde); background: var(--verde-suave); }
+.verdi.nao { color: var(--cartao); background: var(--cartao-suave); }
+.verdi.talvez { color: var(--ambar); background: var(--ouro-suave); }
+
+/* ---------- Financas reagrupadas e bicho ---------- */
+.caixao { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--placar); color: var(--placar-tx); margin-bottom: 6px; }
+.caixao .eyebrow { color: var(--placar-tx); opacity: .75; }
+.caixao b { font-family: var(--f-display); font-size: 30px; line-height: 1; }
+.caixao.neg b { color: var(--cartao); }
+.eyebrow.grp { margin-top: 16px; margin-bottom: 6px; }
+.saldo-mes { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linha); }
+.saldo-mes.pos { background: var(--verde-suave); border-color: transparent; }
+.saldo-mes.neg { background: var(--cartao-suave); border-color: transparent; }
+.saldo-mes b.num { font-family: var(--f-display); font-size: 26px; line-height: 1; }
+.saldo-mes.pos b.num { color: var(--verde); }
+.saldo-mes.neg b.num { color: var(--cartao); }
+.saldo-mes .tiny { color: var(--tinta2); }
+.seg.col4 { display: grid; grid-template-columns: repeat(4, 1fr); }
+.seg.col4 button { padding: 9px 4px; font-size: 13px; }
+@media (max-width: 420px) { .seg.col4 { grid-template-columns: repeat(2, 1fr); } }

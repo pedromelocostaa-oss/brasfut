@@ -1383,11 +1383,43 @@
     loja: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3c-.5 1.7-2 3-4 3S8.5 4.7 8 3z"/></svg>',
   };
   const pips = (l, max) => `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
+  const nivelBar = (l, max) => `<span class="nivbar" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</span>`;
   const cmp = (now, nxt) => nxt == null || nxt === now ? `<b class="num">${now}</b>` : `<b class="num">${now} <span class="nx">→ ${nxt}</span></b>`;
   // Igual ao cmp, mas para numeros que PIORAM ao subir de nivel (manutencao). Verde so para melhora; custo maior vai em ambar.
   const cmpCost = (now, nxt) => nxt == null || nxt === now ? `<b class="num">${now}</b>` : `<b class="num">${now} <span class="nx-cost">→ ${nxt}</span></b>`;
   // manutenção mensal de um nível de estrutura (a regra guarda o valor por rodada; aqui vira conta de mês)
   function maintOf(k, l) { const inf = G.infra(S); const D = G.INFRA[k]; return Math.round(inf.ref * D.maint * Math.max(0, l - D.min) * 58 / 12 / 1000) * 1000; }
+  // Veredito honesto de "vale a pena" para cada obra. Mostra se o retorno paga o
+  // custo e a manutenção extra, ou diz quando a obra nao traz retorno agora.
+  function veredito(t, txt) {
+    const lbl = t === 'sim' ? 'Vale a pena' : t === 'nao' ? 'Não compensa agora' : 'Depende do seu jogo';
+    return `<div class="valep"><span class="verdi ${t}">${lbl}</span><span>${txt}</span></div>`;
+  }
+  function valeApena(k) {
+    const inf = G.infra(S); const D = G.INFRA[k]; const to = inf[k] + 1;
+    if (inf.build && inf.build.k === k) return '';
+    if (to > D.max) return '';
+    const cost = G.infraCost(S, k); if (!cost) return '';
+    const dMaint = maintOf(k, to) - maintOf(k, inf[k]); // manutenção mensal a mais
+    if (k === 'loja') {
+      const li = G.lojaInfo(S); const lvNow = 1 + 0.35 * (inf.loja - 1), lvNext = 1 + 0.35 * (to - 1);
+      const ganhoMes = Math.round(li.weekProfit * (lvNext / lvNow - 1) * 58 / 12 / 1000) * 1000;
+      const liq = ganhoMes - dMaint;
+      if (liq <= 0) return veredito('nao', `Vende cerca de ${fmt(ganhoMes)} a mais por mês, menos que os ${fmt(dMaint)}/mês de manutenção extra. Não se paga hoje.`);
+      const meses = Math.ceil(cost / liq);
+      return veredito(meses <= 18 ? 'sim' : 'talvez', `Deixa cerca de ${fmt(liq)}/mês no caixa já tirando a manutenção. Paga a obra em uns ${meses} ${plural(meses, 'mês', 'meses')}.`);
+    }
+    if (k === 'estadio') {
+      const avg = inf.att.length ? inf.att.reduce((a, b) => a + b, 0) / inf.att.length : null;
+      const fill = avg != null ? avg / club(me()).cap : null;
+      if (fill == null) return veredito('talvez', 'Ainda sem jogos para medir o público. Ampliar só rende se o estádio costuma lotar.');
+      if (fill >= 0.85) return veredito('sim', `Seu estádio enche ${Math.round(fill * 100)}% em média: fica gente de fora, e mais lugares viram mais renda nos jogos em casa.`);
+      return veredito('nao', `Seu estádio enche só ${Math.round(fill * 100)}% em média: mais lugares não trazem renda agora, e ainda somam ${fmt(dMaint)}/mês de manutenção.`);
+    }
+    if (k === 'ct') return veredito('talvez', `Não volta em dinheiro direto: rende se você usa o elenco, com mais condição por semana, menos lesão e jovens evoluindo. Soma ${fmt(dMaint)}/mês de manutenção.`);
+    if (k === 'base') return veredito('talvez', `Retorno a médio prazo: mais garotos e melhores nas peneiras, para usar ou vender. Soma ${fmt(dMaint)}/mês de manutenção.`);
+    return '';
+  }
   function buildBar(k) {
     const b = G.infra(S).build; if (!b || (k && b.k !== k)) return '';
     const pct = Math.round((b.total - b.left) / b.total * 100);
@@ -1400,14 +1432,14 @@
     const cost = G.infraCost(S, k);
     if (!cost) return `<p class="small muted" style="margin:0">O estádio já está no limite de ${G.CAP_MAX.toLocaleString('pt-BR')} lugares.</p>`;
     const busy = inf.build; const poor = c.cash < cost; const after = c.cash - cost; const thin = !busy && !poor && after < G.wageBill(S, me()) * 1.5;
-    const why = busy ? `Uma obra por vez: espere ${G.INFRA[busy.k].short === 'Base' ? 'a da base' : busy.k === 'loja' ? 'a da loja' : busy.k === 'estadio' ? 'a do estádio' : 'a do CT'} terminar.` : poor ? `Falta ${fmt(cost - c.cash)} no caixa.` : '';
+    const why = busy ? `Uma obra por vez: espere ${G.INFRA[busy.k].short === 'Base' ? 'a da base' : busy.k === 'loja' ? 'a da loja' : busy.k === 'estadio' ? 'a do estádio' : 'a do CT'} terminar.` : poor ? `Falta ${fmt(cost - c.cash)}. O caixa enche sozinho toda semana (TV, patrocínio e bilheteria) e, na janela, dá para pedir verba à diretoria.` : '';
     const lbl = k === 'estadio' ? `Ampliar para ${G.capAt(inf.cap0, to).toLocaleString('pt-BR')} lugares` : `Construir nível ${to}`;
-    return `<button class="btn ${busy || poor ? '' : 'primary'} block" data-act="infraUp" data-k="${k}" ${busy || poor ? 'aria-disabled="true"' : ''} ${tipA(`Paga a obra agora e espera ${D.weeks[to]} semanas. A manutenção mensal sobe junto.`)}>${lbl} · ${fmt(cost)} · ${D.weeks[to]} sem.</button>${why ? `<p class="tiny muted" style="margin:6px 0 0">${why}</p>` : thin ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">Depois da obra o caixa fica em ${fmt(after)}, menos de uma folha e meia.</p>` : ''}`;
+    return `${valeApena(k)}<button class="btn ${busy || poor ? '' : 'primary'} block" data-act="infraUp" data-k="${k}" ${busy || poor ? 'aria-disabled="true"' : ''} ${tipA(`Paga a obra agora e espera ${D.weeks[to]} semanas. A manutenção mensal sobe junto.`)}>${lbl} · ${fmt(cost)} · ${D.weeks[to]} sem.</button>${why ? `<p class="tiny muted" style="margin:6px 0 0">${why}</p>` : thin ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">Depois da obra o caixa fica em ${fmt(after)}, menos de uma folha e meia.</p>` : ''}`;
   }
   function infraCard(k, rows, extra = '') {
     const inf = G.infra(S); const D = G.INFRA[k]; const l = inf[k];
     const sub = k === 'estadio' ? `${l ? l + ' de 3 ampliações' : 'Sem ampliação'}` : `Nível ${l} de ${D.max}`;
-    return `<section class="card infra" id="inf-${k}"><div class="head"><h2><span class="inf-ic">${INFRA_IC[k]}</span>${D.name}${hint(INFRA_TIP[k])}</h2>${pips(l, D.max)}</div>
+    return `<section class="card infra" id="inf-${k}"><div class="head"><h2><span class="inf-ic">${INFRA_IC[k]}</span>${D.name}${hint(INFRA_TIP[k])}</h2>${nivelBar(l, D.max)}</div>
       <div class="small muted" style="margin:-6px 0 10px">${sub}</div>${buildBar(k)}
       <div class="fin small">${rows}</div>${extra}
       <div style="margin-top:14px">${infraUpBtn(k)}</div></section>`;
@@ -1420,7 +1452,7 @@
       `<span>Recuperação extra${hint('Condição a mais que cada jogador seu recupera por semana, além da recuperação normal.')}</span>${cmp('+' + dec(a.rec) + ' por semana', b && '+' + dec(b.rec))}`
       + `<span>Chance de evolução${hint('Multiplica a chance de jogadores de até 23 anos subirem a nota depois de boas atuações.')}</span>${cmp('×' + dec(a.evo, 2), b && '×' + dec(b.evo, 2))}`
       + `<span>Lesões${hint('Quanto encolhe o tempo de recuperação de uma lesão.')}</span>${cmp(a.inj ? a.inj + '% mais curtas' : 'duração normal', b && b.inj + '% mais curtas')}`
-      + `<span>Manutenção</span>${cmp(fmt(maintOf('ct', l)) + '/mês', to && fmt(maintOf('ct', to)) + '/mês')}`);
+      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('ct', l)) + '/mês', to && fmt(maintOf('ct', to)) + '/mês')}`);
   }
   function baseCard() {
     const inf = G.infra(S); const l = inf.base; const to = l < 5 ? l + 1 : null;
@@ -1434,7 +1466,7 @@
       + `<span>Nota inicial${hint('Nota aproximada com que os garotos chegam, a partir do nível do seu elenco.')}</span>${cmp('cerca de ' + nota(l), to && String(nota(to)))}`
       + `<span>Precisão do potencial${hint('Largura da faixa de potencial mostrada. No nível 5 o potencial aparece quase exato.')}</span>${cmp(`faixa de ${6 - l} ${plural(6 - l, 'ponto', 'pontos')}`, to && `${6 - to}`)}`
       + `<span>Próxima peneira</span><b>${next}</b>`
-      + `<span>Manutenção</span>${cmp(fmt(maintOf('base', l)) + '/mês', to && fmt(maintOf('base', to)) + '/mês')}`,
+      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('base', l)) + '/mês', to && fmt(maintOf('base', to)) + '/mês')}`,
       `<div class="eyebrow" style="margin-top:14px">Na base · ${inf.prospects.length} de ${G.BASE_MAX}${hint('Garotos ficam na base até os 20 anos. Quem não subir até lá vai embora. Com a base cheia, a peneira não traz ninguém.')}</div>
        ${list ? `<div class="plist">${list}</div>` : `<p class="small muted" style="margin:6px 0 0">Ninguém na base agora. A próxima peneira é na ${next}.</p>`}${full ? '<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">Base cheia: a próxima peneira só traz garotos se abrir vaga.</p>' : ''}`);
   }
@@ -1447,7 +1479,7 @@
       `<span>Estádio</span><b>${esc(c.stadium || '–')}</b>`
       + `<span>Capacidade</span>${cmp(c.cap.toLocaleString('pt-BR'), to && G.capAt(inf.cap0, to) > c.cap ? G.capAt(inf.cap0, to).toLocaleString('pt-BR') : null)}`
       + `<span>Público médio${hint('Média dos últimos jogos em casa do seu time nesta carreira.')}</span><b class="num">${avg != null ? avg.toLocaleString('pt-BR') + ' (' + Math.round(avg / c.cap * 100) + '%)' : 'sem jogos ainda'}</b>`
-      + `<span>Manutenção</span>${cmp(fmt(maintOf('estadio', l)) + '/mês', to && fmt(maintOf('estadio', to)) + '/mês')}`,
+      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('estadio', l)) + '/mês', to && fmt(maintOf('estadio', to)) + '/mês')}`,
       `<div class="eyebrow" style="margin-top:14px">Ingresso · ${G.TICKET_NAME[inf.ticket]}${hint('Preço mais baixo enche o estádio e aumenta a pressão da torcida; mais alto rende mais quando o estádio lota.')}</div>
        <div class="seg wide tix" role="radiogroup" aria-label="Preço do ingresso" style="margin-top:6px">${seg}</div>
        <div class="notice info small" style="margin-top:10px">Num jogo da liga em casa agora: <b>${cw.att.toLocaleString('pt-BR')}</b> pessoas (${Math.round(cw.fill * 100)}%), renda de <b>${fmt(cw.gate)}</b>. Pressão da torcida: <b>${push >= 0 ? '+' : '−'}${dec(Math.abs(push))}%</b> de chances.${cw.demand > 1.05 ? ' Procura maior que a capacidade: dá para subir o preço ou ampliar.' : ''}</div>`);
@@ -1461,7 +1493,7 @@
       `<span>Camisa${hint('Preço da camisa oficial na sua série e quanto fica para o clube em cada uma.')}</span><b class="num">R$ ${li.price} <span class="muted">· lucro R$ ${li.profit}</span></b>`
       + `<span>Por semana${hint('Camisas que a torcida compra por semana agora e o lucro que isso deixa no caixa.')}</span><b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`
       + `<span>Pontos de venda${hint('Cada nível vende 35% a mais que o nível 1.')}</span>${cmp('×' + dec(li.lv, 2), to && '×' + dec(1 + 0.35 * (to - 1), 2))}`
-      + `<span>Manutenção</span>${cmp(fmt(maintOf('loja', l)) + '/mês', to && fmt(maintOf('loja', to)) + '/mês')}`,
+      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('loja', l)) + '/mês', to && fmt(maintOf('loja', to)) + '/mês')}`,
       `<div class="eyebrow" style="margin-top:14px">O que move a venda</div>
        <ul class="why">
          <li><span>Torcida${hint('Tamanho da torcida e série do clube. É a base da venda.')}</span><span class="num">${li.base.toLocaleString('pt-BR')} camisas</span></li>
@@ -1527,6 +1559,44 @@
       <button class="btn ${pi.naHora ? 'gold' : ''} block" data-act="verPasse">Ver o que o passe libera</button></section>`;
   }
 
+  // Finanças reagrupadas: entra, sai e o saldo do mês, que é o número que faltava.
+  function financasResumo() {
+    const c = club(me()); const wb = G.wageBill(S, me()); const inf = G.infra(S); const sp = S.sponsor;
+    const lojaMes = Math.round((inf.salesWk || 0) * 58 / 12 / 1000) * 1000;
+    const maintMes = Math.round(G.infraMaint(inf) * 58 / 12 / 1000) * 1000;
+    const spPer = sp ? sp.per : 0;
+    const entra = (c.tv || 0) + spPer + lojaMes;
+    const sai = wb + maintMes;
+    const saldo = entra - sai;
+    const lanc = S.finance.slice(0, 10).map(f => `<span>${T.dateLabel(f.y || S.year, Math.min(f.r, G.WEEKS) - 1, true)} · ${esc(f.txt)}</span><b class="num ${f.amount < 0 ? 'neg-c' : 'pos-c'}">${f.amount < 0 ? '' : '+'}${fmt(f.amount)}</b>`).join('') || '<span class="muted">Nada ainda. A primeira rodada mexe no caixa.</span><span></span>';
+    return `<section class="card"><div class="head"><h2>Finanças${hint('O que entra e sai todo mês de forma fixa. Bilheteria, bicho, bônus e cotas variam conforme a temporada.')}</h2></div>
+      <div class="caixao ${c.cash < 0 ? 'neg' : ''}"><span class="eyebrow">Caixa hoje</span><b class="num">${fmt(c.cash)}</b></div>
+      <div class="eyebrow grp">Entra por mês</div>
+      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num pos-c">+${fmt(lojaMes)}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
+      <div class="eyebrow grp">Sai por mês</div>
+      <div class="fin"><span>Folha salarial</span><b class="num neg-c">−${fmt(wb)}</b><span>Manutenção da estrutura</span><b class="num ${maintMes ? 'neg-c' : ''}">${maintMes ? '−' + fmt(maintMes) : 'R$ 0'}</b><span class="tot">Sai por mês</span><b class="tot num neg-c">−${fmt(sai)}</b></div>
+      <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. Segure os gastos.`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
+      <p class="tiny muted" style="margin:10px 0 0">Fora isso: bilheteria nos jogos em casa, bicho por resultado, bônus de objetivo e cotas de copa. Em dezembro cai o décimo terceiro (${fmt(wb)}). Teto da folha: ${fmt(c.wageCap)}.</p>
+      <div class="eyebrow grp">Últimos lançamentos</div>
+      <div class="fin small">${lanc}</div></section>`;
+  }
+  function bichoMoralTag(pol) {
+    const s = pol.moralSem + pol.moralV;
+    if (s > 0) return '<span class="tag good">sobe</span>';
+    if (s < 0) return '<span class="tag bad">esfria</span>';
+    return '<span class="tag">estável</span>';
+  }
+  function bichoCard() {
+    const wb = G.wageBill(S, me()); const idx = S.bicho == null ? 1 : S.bicho; const pol = G.bichoPol(S);
+    const custoV = G.bicho(wb, 'V', pol.mult), custoE = G.bicho(wb, 'E', pol.mult);
+    const seg = G.BICHO_POL.map((p, i) => `<button role="radio" data-act="bichoPol" data-v="${i}" aria-checked="${i === idx}" aria-pressed="${i === idx}">${esc(p.nome)}</button>`).join('');
+    return `<section class="card"><div class="head"><h2>Bicho do elenco${hint('Bicho é o prêmio que os jogadores ganham por resultado, como no futebol de verdade. Você decide quanto paga: mais bicho pesa no caixa mas deixa o grupo mais motivado; menos bicho economiza e esfria o elenco com o tempo. A moral mais alta ajuda o time dentro de campo.')}</h2></div>
+      <div class="seg wide col4" role="radiogroup" aria-label="Política de bicho" style="margin-bottom:12px">${seg}</div>
+      <p class="small" style="margin:0 0 12px">${esc(pol.desc)}</p>
+      <div class="fin"><span>Paga por vitória</span><b class="num ${custoV ? 'neg-c' : ''}">${custoV ? '−' + fmt(custoV) : 'nada'}</b><span>Paga por empate</span><b class="num ${custoE ? 'neg-c' : ''}">${custoE ? '−' + fmt(custoE) : 'nada'}</b><span>Moral do elenco</span><b>${bichoMoralTag(pol)}</b></div>
+      <p class="tiny muted" style="margin:10px 0 0">O bicho só é cobrado quando seu time pontua, calculado sobre a folha do mês. A escolha vale para a temporada e dá para mudar quando quiser.</p></section>`;
+  }
+
   function vClube() {
     const c = club(me()); const wb = G.wageBill(S, me());
     const lv = S.coach.level; const inf = G.infra(S);
@@ -1538,10 +1608,7 @@
     else if (tab === 'gestao') {
       const cw = G.crowd(S, me(), null);
       body = `<div class="grid g2">
-        <section class="card"><div class="head"><h2>Finanças${hint('Entradas: cota de TV e patrocínio toda semana, bilheteria nos jogos em casa, loja, cotas da Copa e bônus dos objetivos. Saídas: folha salarial, manutenção da estrutura e obras.')}</h2></div>
-          <div class="fin"><span>Caixa</span><b class="num ${c.cash < 0 ? 'neg-c' : ''}">${fmt(c.cash)}</b><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv)} por mês</b>${sponsorRows()}<span>Folha salarial</span><b class="num neg-c">${fmt(-wb)} por mês</b><span>Décimo terceiro (dezembro)${hint('Em dezembro o clube paga duas folhas: a do mês e o décimo terceiro. Guarde caixa para isso.')}</span><b class="num neg-c">${fmt(-wb)}</b><span>Manutenção da estrutura</span><b class="num ${G.infraMaint(inf) ? 'neg-c' : ''}">${G.infraMaint(inf) ? fmt(-G.infraMaint(inf) * 58 / 12) : 'R$ 0'} por mês</b><span>Lucro da loja (última rodada)</span><b class="num pos-c">+${fmt(inf.salesWk)}</b><span>Teto da folha${hint(FOLHA_TIP)}</span><b class="num">${fmt(c.wageCap)}</b><span>Ingresso${hint('Preço atual do ingresso. Muda em Clube > Estrutura > Estádio.')}</span><b class="num">R$ ${cw.price} · ${G.TICKET_NAME[inf.ticket].toLowerCase()}</b>${S.cupEarned ? `<span>Cotas da Copa do Brasil${hint('Valores reais da CBF para 2026, pagos a cada fase que o clube disputa.')}</span><b class="num pos-c">+${fmt(S.cupEarned)} na temporada</b>` : ''}</div>
-          <div class="eyebrow" style="margin-top:16px">Últimos lançamentos${hint('Cada entrada e saída de dinheiro, da mais recente para a mais antiga.')}</div>
-          <div class="fin small" style="margin-top:6px">${S.finance.slice(0, 12).map(f => `<span>${T.dateLabel(f.y || S.year, Math.min(f.r, G.WEEKS) - 1, true)} · ${esc(f.txt)}</span><b class="num ${f.amount < 0 ? 'neg-c' : 'pos-c'}">${f.amount < 0 ? '' : '+'}${fmt(f.amount)}</b>`).join('') || '<span class="muted">Nada ainda. A primeira rodada mexe no caixa.</span><span></span>'}</div></section>
+        <div class="stack">${financasResumo()}${bichoCard()}</div>
         <section class="card"><div class="head"><h2>Diretoria${hint(CONF_TIP)}</h2><span class="tag ${S.board.conf < 30 ? 'bad' : 'good'}">${S.board.conf < 30 ? 'Cargo em risco' : 'Cargo estável'}</span></div>
           <div class="meter ${S.board.conf < 30 ? 'warn' : ''}"><div class="lbl">Confiança</div><div class="v num">${Math.round(S.board.conf)}</div><div class="bar"><i style="width:${S.board.conf}%"></i></div></div>
           ${(() => {
@@ -2247,6 +2314,7 @@
     presetLoad: el => { if (G.loadPreset(S, el.dataset.k)) { save(); render(); toast(`Time ${G.PRESETS[el.dataset.k]} escalado.`); } },
     // estrutura
     cbTab: el => { U.cb = el.dataset.v; render(); },
+    bichoPol: el => { S.bicho = +el.dataset.v; save(); render(); },
     goInfra: el => { U.view = 'clube'; U.cb = 'estrutura'; U.sheet = null; render(); const id = el.dataset.v; const t = id && document.getElementById(id); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); else window.scrollTo(0, 0); },
     infraUp: el => { const k = el.dataset.k; const r = G.infraStart(S, k); if (!r.ok) { toast(esc(r.msg || 'Não deu para começar a obra.')); return; } save(); render(); beep(660, 0, 0.12, 'triangle', 0.05); toast(`Obra iniciada: ${esc(G.INFRA[k].name)}. Custo ${fmt(r.cost)}.`, 'gold'); },
     promote: el => { const r = G.promoteProspect(S, +el.dataset.pid); if (!r.ok) { toast(esc(r.msg || 'Não deu para subir.')); return; } save(); render(); confetti(30); toast(`${esc(r.p.n)} sobe para o profissional.`, 'gold'); },
