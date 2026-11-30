@@ -4561,7 +4561,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   function campanhaCard() {
     const res = (S.results || []).filter(g => (g.h === me() || g.a === me()));
     let v = 0, e = 0, d = 0, gf = 0, ga = 0;
-    res.forEach(g => { const meu = g.h === me() ? g.s[0] : g.s[1], outro = g.h === me() ? g.s[1] : g.s[0]; gf += meu; ga += outro; if (meu > outro) v++; else if (meu === outro) e++; else d++; });
+    res.forEach(g => { if (typeof g.gh !== 'number' || typeof g.ga !== 'number') return; const meu = g.h === me() ? g.gh : g.ga, outro = g.h === me() ? g.ga : g.gh; gf += meu; ga += outro; if (meu > outro) v++; else if (meu === outro) e++; else d++; });
     const tot = v + e + d;
     const body = tot === 0
       ? `<p class="small muted" style="margin:0">Nenhum jogo ainda. Vitórias, empates e derrotas aparecem aqui depois da primeira partida.</p>`
