@@ -10,12 +10,52 @@
   let S = null;
   // ferramentas de desenvolvedor (carregar escudos) só aparecem com #dev na URL ou a chave prancheta.dev
   const DEV = (() => { try { return location.hash === '#dev' || localStorage.getItem('prancheta.dev') === '1'; } catch (e) { return location.hash === '#dev'; } })();
-  const U = { view: 'central', sheet: null, settings: { sound: true }, onb: { step: 1, club: null, persona: 'motivador', name: '' }, mkt: { tab: 'buy', pos: '', young: false, fit: true, offer: 0, resp: null }, match: null, ms: null, post: null, confirmNew: false, auctionTimer: null, liga: null };
+  const U = { view: 'central', sheet: null, settings: { sound: true }, onb: { step: 1, club: null, persona: 'motivador', name: '' }, mkt: { tab: 'buy', pos: '', young: false, fit: true, offer: 0, resp: null }, match: null, ms: null, post: null, confirmNew: false, auctionTimer: null, liga: null, boot: 'jogo', conta: { modo: 'entrar', erro: '', email: '', ocupado: false }, sync: { estado: 'ocioso', em: 0 } };
   const app = document.getElementById('app');
 
   // ---------- persistencia (conveniencia local; o jogo funciona sem ela) ----------
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ S, settings: U.settings })); } catch (e) { /* sem armazenamento: segue em memoria */ } }
+  function save() { try { if (S) S.jogadoEm = new Date().toISOString(); localStorage.setItem(KEY, JSON.stringify({ S, settings: U.settings })); } catch (e) { /* sem armazenamento: segue em memoria */ } agendaSync(); }
   function load() { try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); if (d && d.S && d.S.v === 3) { S = G.migrate(d.S); if (!S.coach.avatar) S.coach.avatar = randomAvatar(); } else if (d && d.S) U.oldSave = true; if (d && d.settings) U.settings = d.settings; } } catch (e) { S = null; } }
+
+  // ---------- conta e save na nuvem ----------
+  // O servidor (Nuvem) guarda a carreira na conta do jogador. A tela de conta
+  // abre antes do jogo; depois de entrar, o save sobe sozinho a cada gravada.
+  // Sem servidor configurado, o jogo segue local, sem travar.
+  const Nuvem = window.Nuvem;
+  const NUVEM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a4 4 0 0 0-7.6-1.3A3.5 3.5 0 1 0 7 16h10.5a3.5 3.5 0 0 0 .5-6z"/></svg>';
+  const temNuvem = () => { try { return !!(Nuvem && Nuvem.configurada()); } catch (e) { return false; } };
+  const logado = () => { try { return temNuvem() && Nuvem.estaLogado(); } catch (e) { return false; } };
+  let syncT = null;
+  function marcaSync(estado) { U.sync.estado = estado; if (estado === 'salvo') U.sync.em = Date.now(); const el = document.getElementById('sync-pill'); if (el) el.outerHTML = syncPill(); }
+  function syncPill() {
+    if (!logado()) return '';
+    const e = U.sync.estado;
+    const txt = e === 'salvando' ? 'Salvando' : e === 'erro' ? 'Sem salvar na nuvem' : 'Salvo na nuvem';
+    const cls = e === 'erro' ? 'erro' : e === 'salvando' ? 'ativo' : 'ok';
+    return `<span id="sync-pill" class="sync-pill ${cls}" ${tipA('Sua carreira fica salva na sua conta. Entre com o mesmo email em outro aparelho para continuar de onde parou.')}>${NUVEM_SVG}<span class="hide-sm">${txt}</span></span>`;
+  }
+  function resumoSave() { try { const c = club(me()); return `${c ? c.name : ''}${c ? ' · ' + (DIVN[c.div] || '') : ''} · ${G.position(S)}º · ${S.year}`; } catch (e) { return ''; } }
+  function agendaSync() { if (!logado() || !S) return; clearTimeout(syncT); syncT = setTimeout(subirAgora, 2500); }
+  async function subirAgora() {
+    if (!logado() || !S) return;
+    marcaSync('salvando');
+    const meta = { clube: me(), temporada: S.year, resumo: resumoSave(), jogado_em: S.jogadoEm || new Date().toISOString() };
+    let r; try { r = await Nuvem.subirSave(S, meta); } catch (e) { r = null; }
+    marcaSync(r && r.ok ? 'salvo' : 'erro');
+  }
+  // Ao entrar: traz a carreira da nuvem; se a nuvem estiver vazia, sobe a local.
+  async function sincronizarInicial() {
+    U.boot = 'splash'; try { if (app) app.innerHTML = vSplash(); } catch (e) { /* ok */ }
+    let linha = null; try { linha = await Nuvem.baixarSave(); } catch (e) { linha = null; }
+    const nuv = linha && linha.dados && linha.dados.v === 3 ? linha.dados : null;
+    if (nuv) {
+      const tNuv = Date.parse(nuv.jogadoEm || linha.jogado_em || 0) || 0;
+      const tLoc = (S && Date.parse(S.jogadoEm || 0)) || 0;
+      if (!S || tNuv >= tLoc) { S = G.migrate(nuv); if (!S.coach.avatar) S.coach.avatar = randomAvatar(); try { localStorage.setItem(KEY, JSON.stringify({ S, settings: U.settings })); } catch (e) { /* ok */ } clearTimeout(syncT); marcaSync('salvo'); }
+      else { subirAgora(); }
+    } else if (S) { subirAgora(); }
+    U.boot = 'jogo'; render(); window.scrollTo(0, 0);
+  }
 
   // ---------- utilidades ----------
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -215,7 +255,7 @@
       <div class="content">
         <header class="topbar">
           <div class="club">${badge(me())}<b>${esc(c.name)}</b></div>
-          <div class="meta"><span class="pill muted hide-sm">${roundLbl}</span><span class="pill num" ${tipA('Dinheiro do clube agora. Toda semana entram cota de TV e patrocínio e sai a folha salarial; em jogo em casa entra a bilheteria. Caixa negativo tira 2 de confiança por rodada.')}><span class="muted hide-sm">Caixa</span> <b class="${c.cash < 0 ? 'neg-c' : ''}">${fmt(c.cash)}</b></span></div>
+          <div class="meta">${syncPill()}<span class="pill muted hide-sm">${roundLbl}</span><span class="pill num" ${tipA('Dinheiro do clube agora. Toda semana entram cota de TV e patrocínio e sai a folha salarial; em jogo em casa entra a bilheteria. Caixa negativo tira 2 de confiança por rodada.')}><span class="muted hide-sm">Caixa</span> <b class="${c.cash < 0 ? 'neg-c' : ''}">${fmt(c.cash)}</b></span></div>
         </header>
         <main id="main">${content}</main>
       </div>
@@ -403,6 +443,33 @@
     return ids.map(id => { const c = tmp.clubs[id]; const t = roleOf(tmp, id); const s = Math.round(G.strength(tmp, id));
       return `<button class="club-card" data-act="onbClub" data-id="${id}" ${tipA('Abre o elenco do clube antes de você decidir.')}>${badge(id)}<span><b>${esc(c.name)}</b><span class="row" style="gap:6px;margin-top:4px"><span class="ovr ${tier(s)}">${s}</span><span class="tag ${t.role === 'Favorito' ? 'gold' : /Briga/.test(t.role) ? 'blue' : ''}">${t.role}</span>${q ? `<span class="tag">${DIVN[c.div]}</span>` : ''}</span><span class="tiny muted" style="display:block;margin-top:4px">${esc(c.city)}-${c.uf} · meta ${t.meta}</span></span></button>`; }).join('') || '<div class="empty">Nenhum clube encontrado.</div>';
   }
+  function vSplash() {
+    return `<div class="conta-wrap"><div class="conta-splash"><span class="brand">Pran<i>cheta</i> FC</span><div class="spinner" aria-hidden="true"></div><p class="muted">Abrindo sua carreira...</p></div></div>`;
+  }
+
+  function vConta() {
+    const criar = U.conta.modo === 'criar';
+    const oc = U.conta.ocupado;
+    return `<div class="conta-wrap"><div class="conta-card stack">
+      <div class="stack" style="gap:6px;text-align:center">
+        <span class="brand" style="font-size:34px">Pran<i>cheta</i> FC</span>
+        <p class="muted" style="margin:0">Manager de futebol brasileiro. Crie sua conta para jogar e continuar de qualquer aparelho.</p>
+      </div>
+      <div class="seg wide" role="tablist">
+        <button role="tab" data-act="contaModo" data-v="entrar" aria-pressed="${!criar}">Entrar</button>
+        <button role="tab" data-act="contaModo" data-v="criar" aria-pressed="${criar}">Criar conta</button>
+      </div>
+      <label class="stack" style="gap:6px"><span class="eyebrow">Email</span>
+        <input id="conta-email" class="txt" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="voce@email.com" value="${esc(U.conta.email || '')}"></label>
+      <label class="stack" style="gap:6px"><span class="eyebrow">Senha</span>
+        <input id="conta-senha" class="txt" type="password" autocomplete="${criar ? 'new-password' : 'current-password'}" placeholder="pelo menos 6 caracteres"></label>
+      ${U.conta.erro ? `<div class="notice bad small" role="alert">${esc(U.conta.erro)}</div>` : ''}
+      <button class="btn primary big block" data-act="contaEnviar" ${oc ? 'disabled' : ''}>${oc ? 'Um instante...' : criar ? 'Criar conta e jogar' : 'Entrar'}</button>
+      <p class="tiny muted" style="text-align:center;margin:0">${criar ? 'Ao criar a conta você já entra direto no jogo.' : 'Esqueceu a senha? Crie a conta de novo com outro email por enquanto.'}</p>
+      ${temNuvem() ? '' : '<div class="notice warn small">Sem conexão com o servidor agora. Confira a internet e tente de novo.</div>'}
+    </div></div>`;
+  }
+
   function vOnboarding() {
     const o = U.onb;
     if (o.step === 1) {
@@ -1517,12 +1584,23 @@
           <label class="toggle"><input type="checkbox" data-act="assist" ${S.coach.assist !== false ? 'checked' : ''}><span><b>Auxiliar ajuda nas trocas</b><span class="small muted">Poupa titular esgotado antes do jogo e troca cansados ou lesionados durante a partida (até 3 trocas). A postura é sempre sua.</span></span></label>
           <div class="row" style="margin-top:12px"><button class="btn" data-act="sound" ${tipA('Liga ou desliga os sons do jogo.')}>${U.settings.sound ? IC.sound + ' Som ligado' : IC.mute + ' Som desligado'}</button>
           ${U.confirmNew ? `<button class="btn danger" data-act="newCareerYes">Confirmar: apagar esta carreira</button><button class="btn ghost" data-act="newCareerNo">Cancelar</button>` : `<button class="btn danger" data-act="newCareer" ${tipA('Apaga a carreira deste navegador e começa do zero. Pede confirmação antes.')}>Nova carreira</button>`}</div>
-          <p class="tiny muted" style="margin:10px 0 0">O jogo salva sozinho neste navegador depois de cada semana.</p></section>
+          <p class="tiny muted" style="margin:10px 0 0">${logado() ? 'O jogo salva sozinho na sua conta depois de cada semana.' : 'O jogo salva sozinho neste navegador depois de cada semana.'}</p></section>
+        ${contaCard()}
         ${(DEV ? crestCard() : '')}
       </div>`;
     }
     return `<div class="stack" style="max-width:1100px;margin:0 auto">${seg}${body}</div>`;
   }
+
+  function contaCard() {
+    if (!logado()) return '';
+    const u = Nuvem.usuario() || {};
+    return `<section class="card"><div class="head"><h2>Sua conta${hint('Sua carreira fica salva nesta conta. Entre com o mesmo email em outro aparelho para continuar.')}</h2>${syncPillStatic()}</div>
+      <p class="small" style="margin:0 0 4px">Você entrou como <b>${esc(u.email || 'sua conta')}</b>.</p>
+      <p class="tiny muted" style="margin:0 0 12px">Celular, computador ou tablet: é só entrar com este email para continuar de onde parou.</p>
+      ${U.confirmSair ? `<div class="row" style="gap:8px"><button class="btn danger" data-act="sairSim">Confirmar: sair da conta</button><button class="btn ghost" data-act="sairNao">Cancelar</button></div>` : `<button class="btn" data-act="sair" ${tipA('Sai da conta neste aparelho. Sua carreira continua salva na nuvem.')}>Sair da conta</button>`}</section>`;
+  }
+  function syncPillStatic() { const e = U.sync.estado; const txt = e === 'salvando' ? 'Salvando' : e === 'erro' ? 'Sem salvar na nuvem' : 'Salvo na nuvem'; const cls = e === 'erro' ? 'erro' : e === 'salvando' ? 'ativo' : 'ok'; return `<span class="sync-pill ${cls}">${NUVEM_SVG}<span>${txt}</span></span>`; }
 
   // ---------- escudos (arquivos fornecidos pelo usuario) ----------
   const crestMultiBtn = cls => `<label class="${cls}" style="cursor:pointer"><input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" multiple data-crest-multi hidden>Carregar escudos</label>`;
@@ -1910,6 +1988,8 @@
   function render() {
     try {
       hideTip();
+      if (U.boot === 'conta') { app.innerHTML = vConta(); const foco = document.getElementById('conta-email'); if (foco && !U.conta.email) try { foco.focus(); } catch (_) { } return; }
+      if (U.boot === 'splash') { app.innerHTML = vSplash(); return; }
       if (!S) { app.innerHTML = vOnboarding(); return; }
       app.innerHTML = shell(content());
       if (U.view === 'match' && U.match) updateMatchUI([]);
@@ -1982,6 +2062,24 @@
     },
     onbPersona: el => { U.onb.persona = el.dataset.v; render(); },
     onbStart: () => { const nm = (document.getElementById('coach-name').value || '').trim() || 'Técnico'; S = G.newCareer((Date.now() & 0x7fffffff) >>> 0, U.onb.club, nm, U.onb.persona); S.coach.avatar = U.onb.avatar || randomAvatar(); G.abreSponsor(S); U.view = 'central'; save(); render(); window.scrollTo(0, 0); },
+    contaModo: el => { U.conta.modo = el.dataset.v; U.conta.erro = ''; render(); },
+    contaEnviar: async () => {
+      if (U.conta.ocupado) return;
+      const ie = document.getElementById('conta-email'), is = document.getElementById('conta-senha');
+      const email = ((ie && ie.value) || '').trim(); const senha = (is && is.value) || '';
+      U.conta.email = email;
+      if (!/.+@.+\..+/.test(email)) { U.conta.erro = 'Digite um email válido.'; render(); return; }
+      if (senha.length < 6) { U.conta.erro = 'A senha precisa de pelo menos 6 letras ou números.'; render(); return; }
+      if (!temNuvem()) { U.conta.erro = 'Sem conexão com o servidor agora. Tente de novo.'; render(); return; }
+      U.conta.ocupado = true; U.conta.erro = ''; render();
+      let r; try { r = await (U.conta.modo === 'criar' ? Nuvem.cadastrar(email, senha) : Nuvem.entrar(email, senha)); } catch (e) { r = { erro: 'Não deu para conectar agora. Tente de novo.' }; }
+      U.conta.ocupado = false;
+      if (r && r.ok) { U.conta = { modo: 'entrar', erro: '', email: '', ocupado: false }; sincronizarInicial(); }
+      else { U.conta.erro = (r && r.erro) || 'Não deu para entrar. Tente de novo.'; render(); }
+    },
+    sair: () => { U.confirmSair = true; render(); },
+    sairNao: () => { U.confirmSair = false; render(); },
+    sairSim: () => { U.confirmSair = false; clearTimeout(syncT); try { Nuvem.sair(); } catch (e) { /* ok */ } S = null; U.view = 'central'; U.cb = 'estrutura'; U.boot = 'conta'; U.conta = { modo: 'entrar', erro: '', email: '', ocupado: false }; U.sync = { estado: 'ocioso', em: 0 }; render(); window.scrollTo(0, 0); },
     play: () => { if (!G.userFixture(S)) { render(); return; } if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes de jogar.'); const el = document.getElementById('spons'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } audio(); startMatch(); },
     formation: el => { const f = el.dataset.v; const keep = { ...S.lineup }; const auto = E.autoLineup(G.squadOf(S, me()), f); S.lineup = { ...auto, ment: keep.ment, formation: f, livre: null, formSalva: null, takers: keep.takers }; S.lineupFrom = null; save(); render(); toast('Formação ' + f + ': time reescalado nas posições novas.'); },
     ment: el => { S.lineup.ment = el.dataset.v; save(); render(); },
@@ -2181,6 +2279,7 @@
   document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { e.preventDefault(); f(el, e); } });
   document.addEventListener('input', e => {
     if (e.target.id === 'coach-name') U.onb.name = e.target.value;
+    if (e.target.id === 'conta-email') U.conta.email = e.target.value;
     if (e.target.id === 'club-q') { U.onb.q = e.target.value; const g = document.querySelector('.club-grid'); if (g) g.innerHTML = clubCards(); }
     if (e.target.id === 'mkt-q') { U.mkt.q = e.target.value; clearTimeout(U.qT); U.qT = setTimeout(() => { const pos = e.target.selectionStart; render(); const i = document.getElementById('mkt-q'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (x) { /* ok */ } } }, 250); }
   });
@@ -2209,6 +2308,7 @@
     if (S.fired) toast('A diretoria perdeu a paciência. Veja as propostas na Central.', 'bad', 5000);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && U.sheet && U.sheet.type !== 'moment') closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && U.boot === 'conta' && (e.target.id === 'conta-email' || e.target.id === 'conta-senha')) { e.preventDefault(); const f = A.contaEnviar; if (f) f(); } });
 
   // ---------- inicio (com suporte a atualizacao ao vivo do visualizador) ----------
   const hot = window.claude && window.claude.hot;
@@ -2224,7 +2324,11 @@
       if (c) { U.onb.club = c.id; U.onb.step = 2; if (!U.onb.avatar) U.onb.avatar = randomAvatar(); }
       if (alvo) history.replaceState(null, '', location.pathname);
     } catch (e) { /* sem URL utilizável */ }
-    render();
+    // conta antes de tudo: logado abre a carreira da nuvem; sem login, tela de conta.
+    // Sem servidor configurado, o jogo segue local para nao travar.
+    if (logado()) { sincronizarInicial(); }
+    else if (temNuvem()) { U.boot = 'conta'; render(); }
+    else { U.boot = 'jogo'; render(); }
     NAT.pronto();
     // botão voltar do Android: fecha o painel, sai da partida, volta para a Central, e só aí deixa sair do app
     NAT.aoVoltar(() => {

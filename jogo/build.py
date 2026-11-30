@@ -6,7 +6,7 @@ d = pathlib.Path(__file__).parent
 raiz = d.parent / 'app'
 app = raiz / 'jogar'
 css = (d / 'styles.css').read_text()
-files = ('nativo.js', 'rosters.js', 'clubs.js', 'foreign.js', 'engine.js', 'comps.js', 'game.js', 'ui.js')
+files = ('nativo.js', 'rosters.js', 'clubs.js', 'foreign.js', 'engine.js', 'comps.js', 'game.js', 'nuvem.js', 'ui.js')
 scripts = '\n'.join(f'<script>\n{(d / f).read_text()}\n</script>' for f in files)
 DESC = 'Manager de futebol brasileiro: Séries A a D, Copa do Brasil, estaduais, Libertadores e Sul-Americana.'
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'

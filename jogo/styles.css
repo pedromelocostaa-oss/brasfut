@@ -787,3 +787,17 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
   /* barra recolhida libera ~150px: o conteudo ocupa o espaco em vez de virar margem */
   .shell.nav-collapsed main { max-width: 1400px; }
 }
+
+/* ---------- conta e save na nuvem ---------- */
+.conta-wrap { min-height: 100%; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.conta-card { width: 100%; max-width: 400px; background: var(--sup); border: 1px solid var(--linha); border-radius: var(--r); box-shadow: var(--sombra); padding: 26px 22px; gap: 16px; }
+.conta-card .brand { font-size: 34px; }
+.conta-splash { display: grid; justify-items: center; gap: 16px; text-align: center; }
+.spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--linha); border-top-color: var(--ima); animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+.sync-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--verde-suave); color: var(--verde); white-space: nowrap; }
+.sync-pill svg { width: 15px; height: 15px; }
+.sync-pill.ativo { background: var(--ouro-suave); color: var(--ambar); }
+.sync-pill.erro { background: var(--cartao-suave); color: var(--cartao); }
+.head .sync-pill { margin-left: auto; }
