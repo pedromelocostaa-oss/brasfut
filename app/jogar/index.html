@@ -855,6 +855,32 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 .seg.col4 button { padding: 9px 4px; font-size: 13px; }
 @media (max-width: 420px) { .seg.col4 { grid-template-columns: repeat(2, 1fr); } }
 
+/* ---------- Obras (Opcao C): linhas com barrinha ---------- */
+.irows { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; }
+.brow { display: grid; grid-template-columns: minmax(84px, 30%) 1fr auto; gap: 10px; align-items: center; }
+.brow .bk { color: var(--tinta); font-size: 14.5px; }
+.bbar { position: relative; height: 12px; border-radius: 7px; background: var(--sup2); overflow: hidden; min-width: 44px; }
+.bbar .gain { position: absolute; top: 0; bottom: 0; left: 0; background: var(--verde); opacity: .5; border-radius: 7px; }
+.bbar .fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ouro); border-radius: 7px; }
+.bval { font-weight: 700; font-size: 13px; white-space: nowrap; text-align: right; }
+.bval .up { color: var(--verde); } .bval .cost { color: var(--ambar); }
+.frow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; }
+.frow .bk { color: var(--tinta); font-size: 14.5px; }
+.frow .fv { text-align: right; font-weight: 700; }
+.frow .fv .cost { color: var(--ambar); }
+@media (max-width: 380px) { .brow { grid-template-columns: 1fr auto; } .brow .bbar { grid-column: 1 / -1; order: 3; } }
+
+/* ---------- Diretoria (Opcao 1): sobe e desce ---------- */
+.sd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+@media (max-width: 560px) { .sd { grid-template-columns: 1fr; } }
+.sd-col h4 { font-family: var(--f-display); font-weight: 800; text-transform: uppercase; font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+.sd-col.up h4 { color: var(--verde); } .sd-col.dn h4 { color: var(--cartao); }
+.sd-ar { font-size: 17px; line-height: 1; }
+.sd-r { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--linha); font-size: 13.5px; line-height: 1.4; }
+.sd-r:first-of-type { border-top: 0; }
+.sd-r .sg { font-weight: 800; font-size: 15px; white-space: nowrap; }
+.sd-r .sg.p { color: var(--verde); } .sd-r .sg.n { color: var(--cartao); }
+
 </style>
 </head>
 <body>
@@ -5310,6 +5336,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (k === 'base') return veredito('talvez', `Retorno a médio prazo: mais garotos e melhores nas peneiras, para usar ou vender. Soma ${fmt(dMaint)}/mês de manutenção.`);
     return '';
   }
+  // Opção C: linha com barrinha. O ouro é o que você tem hoje, o verde é o que a
+  // obra adiciona. nowFrac/nextFrac vão de 0 a 1. nextTxt null = nível máximo.
+  function barRow(label, hintTxt, nowTxt, nextTxt, nowFrac, nextFrac) {
+    if (nextTxt != null && String(nextTxt) === String(nowTxt)) nextTxt = null;
+    const nf = Math.max(.05, Math.min(1, nowFrac || 0));
+    const gf = nextTxt == null ? nf : Math.max(nf, Math.min(1, nextFrac || 0));
+    const val = nextTxt == null ? `<b>${nowTxt}</b>` : `<span class="muted">${nowTxt}</span> <b class="up">→ ${nextTxt}</b>`;
+    return `<div class="brow"><span class="bk">${label}${hintTxt ? hint(hintTxt) : ''}</span><span class="bbar"><span class="gain" style="width:${Math.round(gf * 100)}%"></span><span class="fill" style="width:${Math.round(nf * 100)}%"></span></span><span class="bval">${val}</span></div>`;
+  }
+  function txtRow(label, hintTxt, valHTML) {
+    return `<div class="frow"><span class="bk">${label}${hintTxt ? hint(hintTxt) : ''}</span><span class="fv">${valHTML}</span></div>`;
+  }
+  function costRow(k, l, to) {
+    const now = fmt(maintOf(k, l)); const nx = to ? fmt(maintOf(k, to)) : null;
+    return `<div class="frow"><span class="bk">Manutenção</span><span class="fv">${nx ? `<span class="muted">${now}/mês</span> <b class="cost">→ ${nx}/mês</b>` : `<b>${now}/mês</b>`}</span></div>`;
+  }
   function buildBar(k) {
     const b = G.infra(S).build; if (!b || (k && b.k !== k)) return '';
     const pct = Math.round((b.total - b.left) / b.total * 100);
@@ -5331,18 +5373,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const sub = k === 'estadio' ? `${l ? l + ' de 3 ampliações' : 'Sem ampliação'}` : `Nível ${l} de ${D.max}`;
     return `<section class="card infra" id="inf-${k}"><div class="head"><h2><span class="inf-ic">${INFRA_IC[k]}</span>${D.name}${hint(INFRA_TIP[k])}</h2>${nivelBar(l, D.max)}</div>
       <div class="small muted" style="margin:-6px 0 10px">${sub}</div>${buildBar(k)}
-      <div class="fin small">${rows}</div>${extra}
+      <div class="irows">${rows}</div>${extra}
       <div style="margin-top:14px">${infraUpBtn(k)}</div></section>`;
   }
   function ctCard() {
     const l = G.infra(S).ct; const to = l < 5 ? l + 1 : null;
     const f = lv => ({ rec: 1.5 * (lv - 1), evo: 1 + 0.08 * (lv - 1), inj: 10 * (lv - 1) });
-    const a = f(l), b = to ? f(to) : null;
+    const a = f(l), b = to ? f(to) : null; const mx = f(5);
     return infraCard('ct',
-      `<span>Recuperação extra${hint('Condição a mais que cada jogador seu recupera por semana, além da recuperação normal.')}</span>${cmp('+' + dec(a.rec) + ' por semana', b && '+' + dec(b.rec))}`
-      + `<span>Chance de evolução${hint('Multiplica a chance de jogadores de até 23 anos subirem a nota depois de boas atuações.')}</span>${cmp('×' + dec(a.evo, 2), b && '×' + dec(b.evo, 2))}`
-      + `<span>Lesões${hint('Quanto encolhe o tempo de recuperação de uma lesão.')}</span>${cmp(a.inj ? a.inj + '% mais curtas' : 'duração normal', b && b.inj + '% mais curtas')}`
-      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('ct', l)) + '/mês', to && fmt(maintOf('ct', to)) + '/mês')}`);
+      barRow('Recuperação extra', 'Condição a mais que cada jogador seu recupera por semana, além da recuperação normal.', '+' + dec(a.rec) + '/sem', b && '+' + dec(b.rec) + '/sem', a.rec / mx.rec, b && b.rec / mx.rec)
+      + barRow('Chance de evolução', 'Multiplica a chance de jogadores de até 23 anos subirem a nota depois de boas atuações.', '×' + dec(a.evo, 2), b && '×' + dec(b.evo, 2), (a.evo - 1) / (mx.evo - 1), b && (b.evo - 1) / (mx.evo - 1))
+      + barRow('Lesões', 'Quanto encolhe o tempo de recuperação de uma lesão.', a.inj ? a.inj + '% mais curtas' : 'normais', b && b.inj + '% mais curtas', a.inj / mx.inj, b && b.inj / mx.inj)
+      + costRow('ct', l, to));
   }
   function baseCard() {
     const inf = G.infra(S); const l = inf.base; const to = l < 5 ? l + 1 : null;
@@ -5351,12 +5393,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const next = S.round <= G.PENEIRA_WEEK ? T.dateLabel(S.year, G.PENEIRA_WEEK, true) : `início de ${S.year + 1}`;
     const full = inf.prospects.length >= G.BASE_MAX;
     const list = inf.prospects.map(p => `<div class="prow pros" style="cursor:default">${ovr(p.ovr)}<span class="who"><b>${esc(p.n)}</b><span>${posLbl(p.pos)} · ${p.age} anos · potencial <b>${p.potLo}${p.potHi > p.potLo ? '–' + p.potHi : ''}</b> ${attrMini(p)}</span></span><span class="row nowrap" style="gap:4px">${U.relConfirm === p.id ? `<button class="btn danger" data-act="release" data-pid="${p.id}">Confirmar</button><button class="btn ghost" data-act="relCancel">Voltar</button>` : `<button class="btn primary" data-act="promote" data-pid="${p.id}" ${tipA('Leva o garoto para o elenco profissional com salário de formação (60% do normal). Ele passa a jogar e pode evoluir em campo.')}>Subir</button><button class="btn ghost" data-act="relAsk" data-pid="${p.id}" ${tipA('Libera a vaga na base. Não tem volta.')}>Dispensar</button>`}</span></div>`).join('');
+    const notaMax = Math.max(1, nota(5) - 45);
     return infraCard('base',
-      `<span>Garotos por peneira</span>${cmp(String(G.PROSPECTS[l]), to && String(G.PROSPECTS[to]))}`
-      + `<span>Nota inicial${hint('Nota aproximada com que os garotos chegam, a partir do nível do seu elenco.')}</span>${cmp('cerca de ' + nota(l), to && String(nota(to)))}`
-      + `<span>Precisão do potencial${hint('Largura da faixa de potencial mostrada. No nível 5 o potencial aparece quase exato.')}</span>${cmp(`faixa de ${6 - l} ${plural(6 - l, 'ponto', 'pontos')}`, to && `${6 - to}`)}`
-      + `<span>Próxima peneira</span><b>${next}</b>`
-      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('base', l)) + '/mês', to && fmt(maintOf('base', to)) + '/mês')}`,
+      barRow('Garotos por peneira', 'Quantos garotos a peneira traz de uma vez.', String(G.PROSPECTS[l]), to && String(G.PROSPECTS[to]), G.PROSPECTS[l] / G.PROSPECTS[5], to && G.PROSPECTS[to] / G.PROSPECTS[5])
+      + barRow('Nota inicial', 'Nota aproximada com que os garotos chegam, a partir do nível do seu elenco.', 'cerca de ' + nota(l), to && String(nota(to)), (nota(l) - 45) / notaMax, to && (nota(to) - 45) / notaMax)
+      + barRow('Precisão do potencial', 'Largura da faixa de potencial mostrada. No nível 5 o potencial aparece quase exato.', `faixa de ${6 - l} ${plural(6 - l, 'ponto', 'pontos')}`, to && `faixa de ${6 - to}`, (5 - (6 - l)) / 4, to && (5 - (6 - to)) / 4)
+      + txtRow('Próxima peneira', '', `<b>${next}</b>`)
+      + costRow('base', l, to),
       `<div class="eyebrow" style="margin-top:14px">Na base · ${inf.prospects.length} de ${G.BASE_MAX}${hint('Garotos ficam na base até os 20 anos. Quem não subir até lá vai embora. Com a base cheia, a peneira não traz ninguém.')}</div>
        ${list ? `<div class="plist">${list}</div>` : `<p class="small muted" style="margin:6px 0 0">Ninguém na base agora. A próxima peneira é na ${next}.</p>`}${full ? '<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">Base cheia: a próxima peneira só traz garotos se abrir vaga.</p>' : ''}`);
   }
@@ -5365,11 +5408,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const cw = G.crowd(S, me(), null); const push = 6 * (cw.fill - 0.6);
     const avg = inf.att.length ? Math.round(inf.att.reduce((x, y) => x + y, 0) / inf.att.length) : null;
     const seg = G.TICKET_MULT.map((m, i) => `<button role="radio" data-act="ticket" data-v="${i}" aria-checked="${inf.ticket === i}" aria-pressed="${inf.ticket === i}" ${tipA(`${G.TICKET_NAME[i]}: ${i < 2 ? 'mais público e mais pressão da torcida, menos renda por pessoa' : i > 2 ? 'mais renda por pessoa quando o estádio lota, menos público' : 'preço de referência do clube'}.`)}>R$ ${Math.round(c.ticket * m)}</button>`).join('');
+    const capMax = G.capAt(inf.cap0, 3); const capTo = to && G.capAt(inf.cap0, to) > c.cap ? G.capAt(inf.cap0, to) : null;
     return infraCard('estadio',
-      `<span>Estádio</span><b>${esc(c.stadium || '–')}</b>`
-      + `<span>Capacidade</span>${cmp(c.cap.toLocaleString('pt-BR'), to && G.capAt(inf.cap0, to) > c.cap ? G.capAt(inf.cap0, to).toLocaleString('pt-BR') : null)}`
-      + `<span>Público médio${hint('Média dos últimos jogos em casa do seu time nesta carreira.')}</span><b class="num">${avg != null ? avg.toLocaleString('pt-BR') + ' (' + Math.round(avg / c.cap * 100) + '%)' : 'sem jogos ainda'}</b>`
-      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('estadio', l)) + '/mês', to && fmt(maintOf('estadio', to)) + '/mês')}`,
+      txtRow('Estádio', '', `<b>${esc(c.stadium || '–')}</b>`)
+      + barRow('Capacidade', '', c.cap.toLocaleString('pt-BR'), capTo && capTo.toLocaleString('pt-BR'), c.cap / capMax, capTo && capTo / capMax)
+      + txtRow('Público médio', 'Média dos últimos jogos em casa do seu time nesta carreira.', `<b class="num">${avg != null ? avg.toLocaleString('pt-BR') + ' (' + Math.round(avg / c.cap * 100) + '%)' : 'sem jogos ainda'}</b>`)
+      + costRow('estadio', l, to),
       `<div class="eyebrow" style="margin-top:14px">Ingresso · ${G.TICKET_NAME[inf.ticket]}${hint('Preço mais baixo enche o estádio e aumenta a pressão da torcida; mais alto rende mais quando o estádio lota.')}</div>
        <div class="seg wide tix" role="radiogroup" aria-label="Preço do ingresso" style="margin-top:6px">${seg}</div>
        <div class="notice info small" style="margin-top:10px">Num jogo da liga em casa agora: <b>${cw.att.toLocaleString('pt-BR')}</b> pessoas (${Math.round(cw.fill * 100)}%), renda de <b>${fmt(cw.gate)}</b>. Pressão da torcida: <b>${push >= 0 ? '+' : '−'}${dec(Math.abs(push))}%</b> de chances.${cw.demand > 1.05 ? ' Procura maior que a capacidade: dá para subir o preço ou ampliar.' : ''}</div>`);
@@ -5380,10 +5424,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const fase = Math.round(li.fase * 100);
     const moments = li.boosts.length ? li.boosts.map(b => `<li><span>${esc(b.txt)}</span><span class="nowrap">${sg(b.pct)} <span class="tiny muted">· ${b.w} ${plural(b.w, 'semana', 'semanas')}</span></span></li>`).join('') : '<li class="muted"><span>Nenhum agora. Títulos, classificações, clássicos vencidos e reforços de peso criam picos.</span></li>';
     return infraCard('loja',
-      `<span>Camisa${hint('Preço da camisa oficial na sua série e quanto fica para o clube em cada uma.')}</span><b class="num">R$ ${li.price} <span class="muted">· lucro R$ ${li.profit}</span></b>`
-      + `<span>Por semana${hint('Camisas que a torcida compra por semana agora e o lucro que isso deixa no caixa.')}</span><b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`
-      + `<span>Pontos de venda${hint('Cada nível vende 35% a mais que o nível 1.')}</span>${cmp('×' + dec(li.lv, 2), to && '×' + dec(1 + 0.35 * (to - 1), 2))}`
-      + `<span>Manutenção</span>${cmpCost(fmt(maintOf('loja', l)) + '/mês', to && fmt(maintOf('loja', to)) + '/mês')}`,
+      txtRow('Camisa', 'Preço da camisa oficial na sua série e quanto fica para o clube em cada uma.', `<b class="num">R$ ${li.price} <span class="muted">· lucro R$ ${li.profit}</span></b>`)
+      + txtRow('Por semana', 'Camisas que a torcida compra por semana agora e o lucro que isso deixa no caixa.', `<b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`)
+      + barRow('Pontos de venda', 'Cada nível vende 35% a mais que o nível 1.', '×' + dec(li.lv, 2), to && '×' + dec(1 + 0.35 * (to - 1), 2), (li.lv - 1) / 1.4, to && (1 + 0.35 * (to - 1) - 1) / 1.4)
+      + costRow('loja', l, to),
       `<div class="eyebrow" style="margin-top:14px">O que move a venda</div>
        <ul class="why">
          <li><span>Torcida${hint('Tamanho da torcida e série do clube. É a base da venda.')}</span><span class="num">${li.base.toLocaleString('pt-BR')} camisas</span></li>
@@ -5508,15 +5552,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
             return `<div class="meta-linha"><b>Meta:</b><span>${S.board.target.label}</span><span style="flex:1"></span><b class="num">Hoje: ${pos}º ${onde}</b><span class="tag ${dentro ? 'good' : 'bad'}">${dentro ? 'dentro da meta' : 'fora da meta'}</span></div>`;
           })()}
           <div class="eyebrow" style="margin-top:16px">O que mexe na confiança</div>
-          <div class="regras">
-            <div class="rg"><span class="sg p">+5</span><span>Vencer fora um time bem mais forte. Cada resultado é comparado com o esperado pela força dos dois elencos e pelo mando.</span></div>
-            <div class="rg"><span class="sg n">−5</span><span>Perder em casa para um time bem mais fraco.</span></div>
-            <div class="rg"><span class="sg p">+1</span><span>Estar dentro da meta, a cada jogo da liga a partir do 8º.</span></div>
-            <div class="rg"><span class="sg n">−1 a −2</span><span>Estar longe da meta, nos mesmos jogos.</span></div>
-            <div class="rg"><span class="sg n">−2</span><span>Caixa negativo, a cada jogo.</span></div>
-            <div class="rg"><span class="sg p">+15</span><span>Cumprir a meta no fim da temporada. Subir de divisão soma mais 10.</span></div>
-            <div class="rg"><span class="sg n">−10</span><span>Ser rebaixado.</span></div>
-            ${inf.pressure ? `<div class="rg"><span class="sg n">−${inf.pressure}</span><span><b>Verba extra aprovada.</b> Desconto a mais no fim da temporada se a meta não for cumprida.</span></div>` : ''}
+          <div class="sd">
+            <div class="sd-col up">
+              <h4><span class="sd-ar">↑</span> Levanta</h4>
+              <div class="sd-r"><span class="sg p">+15</span><span>Cumprir a meta no fim da temporada. Subir de divisão soma mais 10.</span></div>
+              <div class="sd-r"><span class="sg p">+5</span><span>Vencer fora um time bem mais forte. Cada resultado é comparado com o esperado pela força dos elencos e pelo mando.</span></div>
+              <div class="sd-r"><span class="sg p">+1</span><span>Estar dentro da meta, a cada jogo da liga a partir do 8º.</span></div>
+            </div>
+            <div class="sd-col dn">
+              <h4><span class="sd-ar">↓</span> Derruba</h4>
+              <div class="sd-r"><span class="sg n">−10</span><span>Ser rebaixado.</span></div>
+              <div class="sd-r"><span class="sg n">−5</span><span>Perder em casa para um time bem mais fraco.</span></div>
+              <div class="sd-r"><span class="sg n">−2</span><span>Caixa negativo, a cada jogo.</span></div>
+              <div class="sd-r"><span class="sg n">−1 a −2</span><span>Estar longe da meta, a cada jogo da liga a partir do 8º.</span></div>
+              ${inf.pressure ? `<div class="sd-r"><span class="sg n">−${inf.pressure}</span><span><b>Verba extra aprovada:</b> desconto a mais no fim da temporada se a meta não for cumprida.</span></div>` : ''}
+            </div>
           </div>
           <div class="notice ${S.board.conf < 30 ? 'bad' : 'warn'} small" style="margin-top:12px"><b>Quando você é demitido:</b> a partir do 10º jogo da liga, confiança abaixo de 15 por 3 jogos seguidos da liga e mais de 2 posições abaixo da meta.</div>
           <button class="btn block" style="margin-top:12px" data-act="verba" ${tipA('Pede dinheiro extra para reforços. Uma vez por janela; a chance depende da confiança.')}>Pedir verba à diretoria</button></section>

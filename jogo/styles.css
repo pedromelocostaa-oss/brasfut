@@ -830,3 +830,29 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 .seg.col4 { display: grid; grid-template-columns: repeat(4, 1fr); }
 .seg.col4 button { padding: 9px 4px; font-size: 13px; }
 @media (max-width: 420px) { .seg.col4 { grid-template-columns: repeat(2, 1fr); } }
+
+/* ---------- Obras (Opcao C): linhas com barrinha ---------- */
+.irows { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; }
+.brow { display: grid; grid-template-columns: minmax(84px, 30%) 1fr auto; gap: 10px; align-items: center; }
+.brow .bk { color: var(--tinta); font-size: 14.5px; }
+.bbar { position: relative; height: 12px; border-radius: 7px; background: var(--sup2); overflow: hidden; min-width: 44px; }
+.bbar .gain { position: absolute; top: 0; bottom: 0; left: 0; background: var(--verde); opacity: .5; border-radius: 7px; }
+.bbar .fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ouro); border-radius: 7px; }
+.bval { font-weight: 700; font-size: 13px; white-space: nowrap; text-align: right; }
+.bval .up { color: var(--verde); } .bval .cost { color: var(--ambar); }
+.frow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; }
+.frow .bk { color: var(--tinta); font-size: 14.5px; }
+.frow .fv { text-align: right; font-weight: 700; }
+.frow .fv .cost { color: var(--ambar); }
+@media (max-width: 380px) { .brow { grid-template-columns: 1fr auto; } .brow .bbar { grid-column: 1 / -1; order: 3; } }
+
+/* ---------- Diretoria (Opcao 1): sobe e desce ---------- */
+.sd { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+@media (max-width: 560px) { .sd { grid-template-columns: 1fr; } }
+.sd-col h4 { font-family: var(--f-display); font-weight: 800; text-transform: uppercase; font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 6px; }
+.sd-col.up h4 { color: var(--verde); } .sd-col.dn h4 { color: var(--cartao); }
+.sd-ar { font-size: 17px; line-height: 1; }
+.sd-r { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--linha); font-size: 13.5px; line-height: 1.4; }
+.sd-r:first-of-type { border-top: 0; }
+.sd-r .sg { font-weight: 800; font-size: 15px; white-space: nowrap; }
+.sd-r .sg.p { color: var(--verde); } .sd-r .sg.n { color: var(--cartao); }
