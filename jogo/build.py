@@ -42,6 +42,7 @@ pwa = f'''<!doctype html>
 <meta name="apple-mobile-web-app-title" content="Prancheta FC">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icone-192.png" sizes="192x192">
+<!-- marca v2: icone estadio -->
 {FONTS}
 <style>
 :root {{ color-scheme: light; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }}
