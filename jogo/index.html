@@ -3887,7 +3887,31 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return { ok: true };
   }
 
-  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave };
+  // Abre a cobranca do Passe no Mercado Pago. Devolve { ok, url } com o link do checkout.
+  async function criarPagamento(cupom) {
+    const t = await token();
+    if (!t) return { erro: 'Entre na conta para comprar o passe.' };
+    const r = await pega(FUNCS + '/criar-pagamento', { method: 'POST', headers: h({ Authorization: 'Bearer ' + t }), body: JSON.stringify({ cupom: cupom || '' }) });
+    if (r._rede) return { erro: msgErro('rede') };
+    const d = await r.json().catch(() => ({}));
+    const url = d && (d.init_point || d.sandbox_init_point);
+    if (!r.ok || !url) {
+      if (d && d.erro === 'pagamento_nao_configurado') return { erro: 'O pagamento ainda nao esta ativo. Tente mais tarde.' };
+      return { erro: 'Nao deu para abrir o pagamento agora. Tente de novo.' };
+    }
+    return { ok: true, url: url };
+  }
+  // Le no servidor se a conta tem o passe. _off = nao deu para checar agora.
+  async function meuPlano() {
+    const t = await token();
+    if (!t) return { passe: false };
+    const r = await pega(REST + '/profiles?select=passe', { headers: h({ Authorization: 'Bearer ' + t }) });
+    if (r._rede || !r.ok) return { passe: false, _off: true };
+    const arr = await r.json().catch(() => []);
+    return { passe: !!(arr && arr[0] && arr[0].passe) };
+  }
+
+  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, meuPlano };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Nuvem = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -3950,7 +3974,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (!S || tNuv >= tLoc) { S = G.migrate(nuv); if (!S.coach.avatar) S.coach.avatar = randomAvatar(); try { localStorage.setItem(KEY, JSON.stringify({ S, settings: U.settings })); } catch (e) { /* ok */ } clearTimeout(syncT); marcaSync('salvo'); }
       else { subirAgora(); }
     } else if (S) { subirAgora(); }
+    // passe: o servidor e a fonte da verdade de quem pagou
+    try { const pl = await Nuvem.meuPlano(); if (pl && pl.passe && S && !G.temPasse(S)) { G.ativarPasse(S, 'passe'); save(); } } catch (e) { /* ok */ }
     U.boot = 'jogo'; render(); window.scrollTo(0, 0);
+    try { const pago = new URLSearchParams(location.search).get('pago'); if (pago) { history.replaceState(null, '', location.pathname); if (pago === '1') conferirPasseVolta(0); else if (pago === 'falhou') toast('Pagamento não concluído. Você pode tentar de novo quando quiser.', 'bad', 4500); } } catch (e) { /* ok */ }
+  }
+  // Depois de voltar do checkout, o webhook pode levar alguns segundos. Confere algumas vezes.
+  async function conferirPasseVolta(n) {
+    if (S && G.temPasse(S)) return;
+    let pl = null; try { pl = await Nuvem.meuPlano(); } catch (e) { /* ok */ }
+    if (pl && pl.passe) { if (S && !G.temPasse(S)) { G.ativarPasse(S, 'passe'); save(); render(); } try { confetti(60); } catch (e) { } toast('Passe liberado. Bom jogo!', 'gold', 4500); return; }
+    if ((n || 0) < 5) setTimeout(() => conferirPasseVolta((n || 0) + 1), 2500);
+    else toast('Recebemos seu pagamento. Se o passe não aparecer em um minuto, recarregue a página.', 'gold', 6000);
   }
 
   // ---------- utilidades ----------
@@ -5460,7 +5495,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       <p style="margin:0 0 4px;font-size:17px">${pi.naHora ? 'Você fechou o primeiro turno. Daqui para a frente o jogo pede o passe.' : 'O primeiro turno é de graça. Depois dele, o passe libera o resto.'}</p>
       <p class="small muted" style="margin:0 0 14px">O que você já jogou fica salvo. Estadual e primeiro turno são de graça para sempre, em qualquer carreira. Pagamento único, não é assinatura.</p>
       <div class="stack" style="gap:12px">${planoBox(P.passe, true)}</div>
-      <p class="tiny muted" style="margin:14px 0 0">A cobrança ainda não está ligada. Por enquanto o jogo segue liberado e esta tela serve para você ver a oferta. Quando o pagamento entrar no ar, quem já estiver jogando continua de onde parou.</p>`;
+      <label class="stack" style="gap:6px;margin-top:12px"><span class="eyebrow">Tem um cupom?</span><input id="cupom-passe" class="txt" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Cupom do criador (opcional)" maxlength="40"></label>
+      <p class="tiny muted" style="margin:12px 0 0">Pagamento único e seguro pelo Mercado Pago. Cartão, Pix ou saldo. O que você já jogou fica salvo, e o passe vale em todas as suas carreiras.</p>`;
   }
   function passeCard() {
     if (G.temPasse(S)) return '';
@@ -6244,7 +6280,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     ticket: el => { G.infra(S).ticket = +el.dataset.v; save(); render(); },
     verba: () => { U.sheet = { type: 'verba' }; renderSheet(); },
     verPasse: () => { U.sheet = { type: 'passe' }; renderSheet(); },
-    comprarPasse: el => { G.ativarPasse(S, el.dataset.k); save(); closeSheet(); render(); confetti(60); toast('Passe ligado nesta carreira. A cobrança de verdade entra depois.', 'gold'); },
+    comprarPasse: async () => {
+      if (!logado()) { toast('Entre na conta para comprar o passe.', 'bad', 4000); return; }
+      const cupom = (document.getElementById('cupom-passe') || {}).value || '';
+      toast('Abrindo o pagamento seguro...', 'gold');
+      let r = null; try { r = await Nuvem.criarPagamento(cupom); } catch (e) { r = null; }
+      if (r && r.ok && r.url) { location.href = r.url; }
+      else { toast((r && r.erro) || 'Não deu para abrir o pagamento. Tente de novo.', 'bad', 4500); }
+    },
     askVerba: el => { const r = G.askVerba(S, el.dataset.k); if (!r.ok) return; U.sheet.res = r; save(); render(); renderSheet(); if (r.approved) { confetti(40); toast(`Verba aprovada: ${fmt(r.amount)}.`, 'gold'); } else toast('A diretoria negou a verba.', 'bad'); },
   };
   function flushAch() { const ks = (S._newAch || []).splice(0); delete S._newAch; ks.forEach((k, i) => setTimeout(() => toast(`<span class="ti">${IC.star}</span><span>Conquista: <b>${G.ACH[k][0]}</b> · +50 XP</span>`, 'gold', 4000), 600 + i * 800)); if (ks.length) save(); }

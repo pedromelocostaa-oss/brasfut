@@ -120,7 +120,31 @@
     return { ok: true };
   }
 
-  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave };
+  // Abre a cobranca do Passe no Mercado Pago. Devolve { ok, url } com o link do checkout.
+  async function criarPagamento(cupom) {
+    const t = await token();
+    if (!t) return { erro: 'Entre na conta para comprar o passe.' };
+    const r = await pega(FUNCS + '/criar-pagamento', { method: 'POST', headers: h({ Authorization: 'Bearer ' + t }), body: JSON.stringify({ cupom: cupom || '' }) });
+    if (r._rede) return { erro: msgErro('rede') };
+    const d = await r.json().catch(() => ({}));
+    const url = d && (d.init_point || d.sandbox_init_point);
+    if (!r.ok || !url) {
+      if (d && d.erro === 'pagamento_nao_configurado') return { erro: 'O pagamento ainda nao esta ativo. Tente mais tarde.' };
+      return { erro: 'Nao deu para abrir o pagamento agora. Tente de novo.' };
+    }
+    return { ok: true, url: url };
+  }
+  // Le no servidor se a conta tem o passe. _off = nao deu para checar agora.
+  async function meuPlano() {
+    const t = await token();
+    if (!t) return { passe: false };
+    const r = await pega(REST + '/profiles?select=passe', { headers: h({ Authorization: 'Bearer ' + t }) });
+    if (r._rede || !r.ok) return { passe: false, _off: true };
+    const arr = await r.json().catch(() => []);
+    return { passe: !!(arr && arr[0] && arr[0].passe) };
+  }
+
+  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, meuPlano };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Nuvem = api;
 })(typeof self !== 'undefined' ? self : this);
