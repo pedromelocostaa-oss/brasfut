@@ -34,7 +34,7 @@
   // Dali em diante o jogo pede o passe. PASSE_TRAVA desliga a trava enquanto o pagamento
   // não está ligado de verdade: a tela aparece, explica e deixa seguir.
   const PASSE_DATA = C.ligaWeek(18);             // domingo do fim do primeiro turno
-  const PASSE_TRAVA = false;                      // vira true quando a cobrança estiver no ar
+  const PASSE_TRAVA = true;                       // vira true quando a cobrança estiver no ar
   const PRECOS = {
     passe: {
       id: 'passe', nome: 'Passe de Técnico', preco: 5900, tipo: 'uma vez',
