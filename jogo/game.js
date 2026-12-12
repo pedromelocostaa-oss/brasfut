@@ -214,7 +214,7 @@
   // primeira data em que o clube do jogador entra em campo
   function primeiraData(st, id) { for (let w = 0; w < WEEKS; w++) { if (C.fixturesOf(st.comp, w).some(m => m.h === id || m.a === id)) return w; } return 0; }
   function newCareer(seed, clubId, coachName, persona) {
-    const st = { v: 3, seed, year: 2026, round: 0, coach: { name: coachName || 'Técnico', persona, xp: 0, level: 1, club: clubId }, clubs: {}, players: {}, rosters: {}, comp: null, results: [], news: [], achievements: {}, finance: [], market: { neg: {}, offers: [], auction: null, auctionsDone: [] }, stats: { winStreak: 0, unbeaten: 0, clean: 0 }, history: [], morale: 55, board: { conf: 60 }, lineup: null, lastMatch: null, objectives: [], customForms: [], fired: false, seasonOver: false, bicho: 1 };
+    const st = { v: 3, seed, year: 2026, round: 0, coach: { name: coachName || 'Técnico', persona, xp: 0, level: 1, club: clubId }, clubs: {}, players: {}, rosters: {}, comp: null, results: [], news: [], achievements: {}, finance: [], market: { neg: {}, offers: [], auction: null, auctionsDone: [] }, stats: { winStreak: 0, unbeaten: 0, clean: 0 }, history: [], morale: 55, board: { conf: 60 }, lineup: null, lastMatch: null, objectives: [], customForms: [], fired: false, seasonOver: false, bicho: 1, meusJogos: 0 };
     const rng = rngFor(st, 'gen');
     let id = 1;
     const REAL = (typeof window !== 'undefined' && window.REAL_ROSTERS) || (typeof globalThis !== 'undefined' && globalThis.REAL_ROSTERS) || null;
@@ -633,6 +633,7 @@
     let res = null, xp = 0, obj = { done: [], bonus: 0 }, fx = null, gf = 0, ga = 0;
     const goalCount = {};
     if (userMatch) {
+      st.meusJogos = (st.meusJogos || 0) + 1;
       const us = userMatch.userSide; gf = userMatch.score[us]; ga = userMatch.score[1 - us];
       fx = userMatch.fx; const meSide = userMatch.side[us];
       const startXI = meSide.xi.map(o => o.p).filter(Boolean);

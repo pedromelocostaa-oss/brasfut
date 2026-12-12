@@ -25,6 +25,9 @@
   const NUVEM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10a4 4 0 0 0-7.6-1.3A3.5 3.5 0 1 0 7 16h10.5a3.5 3.5 0 0 0 .5-6z"/></svg>';
   const temNuvem = () => { try { return !!(Nuvem && Nuvem.configurada()); } catch (e) { return false; } };
   const logado = () => { try { return temNuvem() && Nuvem.estaLogado(); } catch (e) { return false; } };
+  // Portao de conta: depois do primeiro jogo, quem nao tem conta precisa criar uma para continuar.
+  const precisaConta = () => { try { return temNuvem() && !logado() && !!S && (S.meusJogos || 0) >= 1; } catch (e) { return false; } };
+  function portaConta(modo, gate) { U.boot = 'conta'; U.conta = { modo: modo || 'criar', erro: '', email: (U.conta && U.conta.email) || '', ocupado: false, gate: !!gate }; render(); try { window.scrollTo(0, 0); } catch (e) { /* ok */ } }
   let syncT = null;
   function marcaSync(estado) { U.sync.estado = estado; if (estado === 'salvo') U.sync.em = Date.now(); const el = document.getElementById('sync-pill'); if (el) el.outerHTML = syncPill(); }
   function syncPill() {
@@ -464,7 +467,9 @@
     return `<div class="conta-wrap"><div class="conta-card stack">
       <div class="stack" style="gap:6px;text-align:center">
         <span class="brand" style="font-size:34px">Pran<i>cheta</i> FC</span>
-        <p class="muted" style="margin:0">Manager de futebol brasileiro. Crie sua conta para jogar e continuar de qualquer aparelho.</p>
+        ${U.conta.gate
+        ? '<p class="muted" style="margin:0"><b>Você jogou seu primeiro jogo.</b> Crie uma conta para salvar e seguir a carreira. O estadual e o primeiro turno são de graça, e você continua de qualquer aparelho.</p>'
+        : '<p class="muted" style="margin:0">Manager de futebol brasileiro. Entre para continuar sua carreira de qualquer aparelho.</p>'}
       </div>
       <div class="seg wide" role="tablist">
         <button role="tab" data-act="contaModo" data-v="entrar" aria-pressed="${!criar}">Entrar</button>
@@ -478,6 +483,7 @@
       <button class="btn primary big block" data-act="contaEnviar" ${oc ? 'disabled' : ''}>${oc ? 'Um instante...' : criar ? 'Criar conta e jogar' : 'Entrar'}</button>
       <p class="tiny muted" style="text-align:center;margin:0">${criar ? 'Ao criar a conta você já entra direto no jogo.' : 'Esqueceu a senha? Crie a conta de novo com outro email por enquanto.'}</p>
       ${temNuvem() ? '' : '<div class="notice warn small">Sem conexão com o servidor agora. Confira a internet e tente de novo.</div>'}
+      <button class="btn ghost block" data-act="contaVoltar">${U.conta.gate ? 'Voltar e ver o time' : 'Voltar'}</button>
     </div></div>`;
   }
 
@@ -487,7 +493,7 @@
       const tmp = window.__preview || (window.__preview = G.newCareer(20261003, 'FLA', 'x', 'motivador'));
       const d = o.div || 'A'; const n = G.divClubs(tmp, d).length;
       return `<div class="onb stack">
-        <div class="row between"><span class="brand">Pran<i>cheta</i> FC</span><span class="tag">Temporada 2026</span></div>
+        <div class="row between"><span class="brand">Pran<i>cheta</i> FC</span><button class="btn ghost" data-act="abreEntrar" style="padding:6px 12px">Já tenho conta</button></div>
         ${U.oldSave ? '<div class="notice warn small">Sua carreira anterior era de uma versão antiga do jogo, sem as Séries B, C e D, e não pôde ser carregada. Comece uma nova.</div>' : ''}
         <h1 class="onb-h1">Escolha<br>o seu <i>clube</i>${hint('O número é a força: média das 11 maiores notas do elenco. Favorito tem meta alta e diretoria impaciente; azarão tem meta menor e mais paciência.')}</h1>
         <p class="muted" style="max-width:62ch;margin:0">Você é o técnico. O número é a força do time; o rótulo diz o que a diretoria espera.</p>
@@ -2156,8 +2162,9 @@
     tbGroup: el => { U.tb = { ...(U.tb || {}), g: el.dataset.v, gd: 'D' }; render(); },
     mktDiv: el => { U.mkt.div = el.dataset.v; render(); },
     crestAll: () => { U.crestAll = !U.crestAll; render(); },
-    skipWeek: () => { if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes.'); const el = document.getElementById('spons'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } afterSim([G.simWeek(S)]); },
+    skipWeek: () => { if (precisaConta()) { portaConta('criar', true); return; } if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes.'); const el = document.getElementById('spons'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } afterSim([G.simWeek(S)]); },
     skipTo: () => {
+      if (precisaConta()) { portaConta('criar', true); return; }
       if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes.'); return; }
       const reps = []; let n = 0;
       while (!S.seasonOver && !S.fired && n < G.WEEKS) { reps.push(G.simWeek(S)); n++; if (G.userFixture(S) || G.sponsorPending(S)) break; }
@@ -2166,6 +2173,8 @@
     onbPersona: el => { U.onb.persona = el.dataset.v; render(); },
     onbStart: () => { const nm = (document.getElementById('coach-name').value || '').trim() || 'Técnico'; S = G.newCareer((Date.now() & 0x7fffffff) >>> 0, U.onb.club, nm, U.onb.persona); S.coach.avatar = U.onb.avatar || randomAvatar(); G.abreSponsor(S); U.view = 'central'; save(); render(); window.scrollTo(0, 0); },
     contaModo: el => { U.conta.modo = el.dataset.v; U.conta.erro = ''; render(); },
+    contaVoltar: () => { U.boot = 'jogo'; U.conta.gate = false; render(); window.scrollTo(0, 0); },
+    abreEntrar: () => { portaConta('entrar', false); },
     contaEnviar: async () => {
       if (U.conta.ocupado) return;
       const ie = document.getElementById('conta-email'), is = document.getElementById('conta-senha');
@@ -2183,7 +2192,7 @@
     sair: () => { U.confirmSair = true; render(); },
     sairNao: () => { U.confirmSair = false; render(); },
     sairSim: () => { U.confirmSair = false; clearTimeout(syncT); try { Nuvem.sair(); } catch (e) { /* ok */ } S = null; U.view = 'central'; U.cb = 'estrutura'; U.boot = 'conta'; U.conta = { modo: 'entrar', erro: '', email: '', ocupado: false }; U.sync = { estado: 'ocioso', em: 0 }; render(); window.scrollTo(0, 0); },
-    play: () => { if (!G.userFixture(S)) { render(); return; } if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes de jogar.'); const el = document.getElementById('spons'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } audio(); startMatch(); },
+    play: () => { if (precisaConta()) { portaConta('criar', true); return; } if (!G.userFixture(S)) { render(); return; } if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes de jogar.'); const el = document.getElementById('spons'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } audio(); startMatch(); },
     formation: el => { const f = el.dataset.v; const keep = { ...S.lineup }; const auto = E.autoLineup(G.squadOf(S, me()), f); S.lineup = { ...auto, ment: keep.ment, formation: f, livre: null, formSalva: null, takers: keep.takers }; S.lineupFrom = null; save(); render(); toast('Formação ' + f + ': time reescalado nas posições novas.'); },
     ment: el => { S.lineup.ment = el.dataset.v; save(); render(); },
     auto: () => { const lv = S.lineup.livre; S.lineup = { ...E.autoLineup(G.squadOf(S, me()), S.lineup.formation, lv), ment: S.lineup.ment, formation: S.lineup.formation, takers: S.lineup.takers }; S.lineupFrom = null; save(); render(); toast('Escalados os melhores para ' + (lv ? 'as posições que você montou' : 'esta formação') + ', já contando o cansaço.'); },
@@ -2323,7 +2332,7 @@
       }
       updateMatchUI(all); whistle(3);
     },
-    rapido: () => { if (!G.userFixture(S)) { render(); return; } if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes de jogar.'); return; } U.sheet = { type: 'rapido', pick: S.lineup.ment || 'equilibrada' }; renderSheet(); },
+    rapido: () => { if (precisaConta()) { portaConta('criar', true); return; } if (!G.userFixture(S)) { render(); return; } if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes de jogar.'); return; } U.sheet = { type: 'rapido', pick: S.lineup.ment || 'equilibrada' }; renderSheet(); },
     rapMent: el => { U.sheet.pick = el.dataset.v; renderSheet(); },
     rapGo: () => {
       S.lineup.ment = U.sheet.pick; save();
@@ -2435,10 +2444,10 @@
       if (c) { U.onb.club = c.id; U.onb.step = 2; if (!U.onb.avatar) U.onb.avatar = randomAvatar(); }
       if (alvo) history.replaceState(null, '', location.pathname);
     } catch (e) { /* sem URL utilizável */ }
-    // conta antes de tudo: logado abre a carreira da nuvem; sem login, tela de conta.
-    // Sem servidor configurado, o jogo segue local para nao travar.
+    // Jogar primeiro, conta depois: logado abre a carreira da nuvem; sem login, o
+    // jogo abre local (onboarding ou carreira deste navegador). A conta so e pedida
+    // depois do primeiro jogo, no portao de conta (precisaConta).
     if (logado()) { sincronizarInicial(); }
-    else if (temNuvem()) { U.boot = 'conta'; render(); }
     else { U.boot = 'jogo'; render(); }
     NAT.pronto();
     // botão voltar do Android: fecha o painel, sai da partida, volta para a Central, e só aí deixa sair do app
