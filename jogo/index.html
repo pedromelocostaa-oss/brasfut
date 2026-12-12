@@ -4175,7 +4175,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return !naTela;
   }
   function avisoTelaInicio() {
-    if (!riscoApagar() || S.avisoTela) return '';
+    if (!riscoApagar() || S.avisoTela || (S.meusJogos || 0) < 1) return '';
     return `<div class="notice warn" id="aviso-tela"><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="comoSalvar">Como faço</button><button class="btn ghost" data-act="avisoOk">Já entendi</button></div></div>`;
   }
