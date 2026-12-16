@@ -4828,6 +4828,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       <div class="small">Premiação: <b>${fmt(h.prize + (h.cupPrize || 0) + (h.contPrize || 0))}</b>${h.titleBonus ? ` · Bônus de título do patrocinador: <b>${fmt(h.titleBonus)}</b>` : ''} · XP da temporada: <b>+${h.xp}</b></div>
       ${h.dezembro ? `<div class="small muted">Dezembro sem jogo: entrou <b class="pos-c">${fmt(h.dezembro.tv)}</b> de TV e saíram <b class="neg-c">${fmt(h.dezembro.wage)}</b> de folha mais décimo terceiro.</div>` : ''}
       ${G.sponsorPending(S) ? '<div class="notice info small">O contrato de patrocínio terminou. As novas propostas aparecem na Central quando a temporada começar.</div>' : ''}
+      <div class="row between" style="gap:8px;flex-wrap:wrap"><span class="small muted">Mostra sua temporada pra alguém.</span><button class="btn" data-act="indicar" data-k="temporada">Mandar pro amigo</button></div>
       <button class="btn primary big block" data-act="nextSeason" ${tipA('Aplica acessos e rebaixamentos, envelhece o elenco e começa um novo ano com estaduais, Copa do Brasil e Brasileirão.')}>Começar temporada ${h.year + 1}${nextDiv !== h.div ? ' na ' + DIVN[nextDiv] : ''}</button>
     </section>`;
   }
@@ -5626,6 +5627,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           ${levelCard().replace('<section class="card">', '<div>').replace('</section>', '</div>')}
           <div class="unlocks">${unl}</div></section>
         ${formacaoCard()}
+        ${indicarCard()}
         ${LIGA_ONLINE ? `<section class="card"><div class="head"><h2>Liga com amigos</h2></div><p class="small" style="margin:0 0 12px">Cada amigo comanda um clube do mesmo campeonato; a rodada roda quando todos confirmam.</p><button class="btn primary" data-act="go" data-v="liga">Abrir liga com amigos</button></section>` : ''}</div>
         <section class="card"><div class="head"><h2>Conquistas${hint('Marcos da carreira. Cada conquista vale 50 XP.')}</h2><span class="small muted">${Object.keys(S.achievements).length} de ${Object.keys(G.ACH).length}</span></div><div class="achs">${achs}</div></section>
       </div>`;
@@ -5652,6 +5654,73 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       ${U.confirmSair ? `<div class="row" style="gap:8px"><button class="btn danger" data-act="sairSim">Confirmar: sair da conta</button><button class="btn ghost" data-act="sairNao">Cancelar</button></div>` : `<button class="btn" data-act="sair" ${tipA('Sai da conta neste aparelho. Sua carreira continua salva na nuvem.')}>Sair da conta</button>`}</section>`;
   }
   function syncPillStatic() { const e = U.sync.estado; const txt = e === 'salvando' ? 'Salvando' : e === 'erro' ? 'Sem salvar na nuvem' : 'Salvo na nuvem'; const cls = e === 'erro' ? 'erro' : e === 'salvando' ? 'ativo' : 'ok'; return `<span class="sync-pill ${cls}">${NUVEM_SVG}<span>${txt}</span></span>`; }
+
+  // ---------- indicacao: chamar um amigo ----------
+  // So pede em pico de emocao (vitoria, fim de temporada) e num lugar fixo na aba Clube.
+  // Nunca em derrota ou empate, no portao de conta, no paywall ou durante a partida.
+  // A mensagem vai pronta com o placar: gente compartilha historia, nao link.
+  const NOME_JOGO = 'Prancheta FC';
+  function siteUrl() { try { return location.origin + '/'; } catch (e) { return 'https://prancheta-fc-one.vercel.app/'; } }
+  function indicDados() { if (!S.indic) S.indic = { vezes: 0, dispensou: 0, ultimo: -99, vitorias: 0 }; return S.indic; }
+  // Decide, uma vez por partida, se o cartao aparece no pos-jogo: primeira vitoria sempre;
+  // depois so vitoria grande (goleada, classificacao) ou a cada 8 jogos; nunca duas vezes
+  // em menos de 4 jogos; para de vez se a pessoa disser "agora nao" duas vezes.
+  function mostraIndicacaoPos(r) {
+    if (!S || S.fired) return false;
+    const venceu = r.res === 'V' || (r.tie && r.tie.won);
+    if (!venceu) return false;
+    const d = indicDados();
+    if (d.dispensou >= 2) return false;
+    const desdeUltimo = (S.meusJogos || 0) - d.ultimo;
+    if (desdeUltimo < 4) return false;
+    const grande = (r.gf - r.ga) >= 3 || !!(r.tie && r.tie.won);
+    return d.vitorias === 0 || grande || desdeUltimo >= 8;
+  }
+  function textoIndicacao(k) {
+    const meu = club(me()).name; const fim = ` no ${NOME_JOGO}. Joga com o seu time: `;
+    if (k === 'vitoria' && S.lastMatch && U.post) {
+      const fx = S.lastMatch.fx; const r = U.post; const opp = club(fx.isHome ? fx.a : fx.h).name;
+      if (r.tie && r.tie.won) return `Passei de fase com o ${meu}${fim}`;
+      if (r.gf - r.ga >= 3) return `Goleei o ${opp} por ${r.gf} a ${r.ga} com o ${meu}${fim}`;
+      return `Ganhei do ${opp} por ${r.gf} a ${r.ga} com o ${meu}${fim}`;
+    }
+    if (k === 'temporada' && S.history && S.history.length) {
+      const h = S.history[S.history.length - 1];
+      if (h.cont && h.cont.champion) return `Fui campeão da ${h.cont.cup} com o ${meu}${fim}`;
+      if (h.cup && h.cup.champion) return `Fui campeão da Copa do Brasil com o ${meu}${fim}`;
+      if (h.promo === 'up') return `Consegui o acesso com o ${meu}${fim}`;
+      if (h.est && h.est.won) return `Fui campeão ${h.est.name} com o ${meu}${fim}`;
+      if (h.pos === 1) return `Fui campeão da ${h.league} com o ${meu}${fim}`;
+      return `Terminei a temporada em ${h.pos}º com o ${meu}${fim}`;
+    }
+    return `Tô jogando ${NOME_JOGO}, um manager de futebol brasileiro com 156 clubes. Joga com o seu time: `;
+  }
+  // No celular abre o compartilhar nativo (cai no WhatsApp); no computador copia a mensagem.
+  async function compartilharIndicacao(k) {
+    const texto = textoIndicacao(k) + siteUrl();
+    const d = indicDados(); d.vezes++; d.ultimo = S.meusJogos || 0; save();
+    if (navigator.share) {
+      try { await navigator.share({ title: NOME_JOGO, text: texto }); toast('Valeu por chamar um amigo.', 'gold', 2500); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(texto); toast('Mensagem copiada. Cola no WhatsApp do seu amigo.', 'gold', 3500); return; } catch (e) { /* cai na folha */ }
+    U.sheet = { type: 'indicar', texto }; render();
+  }
+  function indicarCardPos() {
+    return `<section class="card"><div class="head"><h2>Conta pra um amigo</h2></div>
+      <p class="small" style="margin:0 0 10px">Vitória é melhor quando alguém vê. Manda o placar pra um amigo e chama ele pra comandar o time dele.</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="indicar" data-k="vitoria">Mandar pro amigo</button><button class="btn ghost" data-act="indicarNao">Agora não</button></div></section>`;
+  }
+  function indicarCard() {
+    return `<section class="card"><div class="head"><h2>Chamar um amigo${hint('Manda o link do jogo pra alguém. Cada um comanda o próprio time.')}</h2></div>
+      <p class="small" style="margin:0 0 10px">O jogo fica melhor com rival. Manda pra um amigo e cada um cuida do seu time.</p>
+      <button class="btn" data-act="indicar" data-k="geral">Mandar o link pra um amigo</button></section>`;
+  }
+  function sheetIndicar() {
+    return `<div class="row between" style="margin-bottom:10px"><div><div class="eyebrow">Chamar um amigo</div><h2 class="disp" style="font-size:26px;text-transform:uppercase">Manda essa mensagem</h2></div><button class="btn" data-act="closeSheet">Fechar</button></div>
+      <textarea id="indic-txt" class="txt" rows="4" readonly style="width:100%">${esc(U.sheet.texto || '')}</textarea>
+      <button class="btn primary big block" style="margin-top:10px" data-act="copiarIndicacao">Copiar mensagem</button>`;
+  }
 
   // ---------- escudos (arquivos fornecidos pelo usuario) ----------
   const crestMultiBtn = cls => `<label class="${cls}" style="cursor:pointer"><input type="file" accept="image/png,image/svg+xml,image/jpeg,image/webp" multiple data-crest-multi hidden>Carregar escudos</label>`;
@@ -5953,6 +6022,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   function finishMatch() {
     const m = U.match; const report = G.finishRound(S, m);
     report.newAch = (S._newAch || []).splice(0); delete S._newAch;
+    // cartao de indicacao: decidido uma vez por partida, so em vitoria
+    report.indicar = mostraIndicacaoPos(report);
+    if (report.indicar) { const d = indicDados(); d.ultimo = S.meusJogos || 0; d.vitorias++; }
     U.post = report; U.match = null; U.ms = null; U.view = 'post'; save(); render(); window.scrollTo(0, 0);
     // recompensas em sequencia
     setTimeout(() => { const bar = document.getElementById('xpfill'); if (bar) bar.style.width = bar.dataset.to + '%'; }, 250);
@@ -6018,6 +6090,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       ${r.peneira ? `<div class="notice info row between"><span><b>Peneira:</b> ${r.peneira} ${plural(r.peneira, 'garoto novo', 'garotos novos')} na base.</span><button class="btn" data-act="goInfra" data-v="inf-base">Ver base</button></div>` : ''}
       ${r.sponsorEnded && !S.fired ? `<div class="notice info"><b>Acabou o contrato com ${esc(r.sponsorEnded)}.</b> Há novas propostas de patrocínio na Central.</div>` : ''}
       ${S.fired ? `<div class="notice bad"><b>A diretoria perdeu a paciência.</b> Veja as propostas na Central.</div>` : ''}
+      ${r.indicar ? indicarCardPos() : ''}
       <p class="stop">Jogo salvo. Um bom momento para uma pausa, ou siga para a próxima data.${(() => { const g = gancho(); return g ? ` <b>${esc(g)}</b>` : ''; })()}</p>
       <button class="btn primary big block" data-act="postDone">${r.season ? 'Ver fim de temporada' : 'Continuar'}</button></div>`;
   }
@@ -6072,7 +6145,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   function renderSheet() {
     let el = document.getElementById('sheet');
-    const html = !U.sheet || (!S && U.sheet.type !== 'clubPreview') ? null : U.sheet.type === 'clubPreview' ? sheetClubPreview() : U.sheet.type === 'avatar' ? sheetAvatar() : U.sheet.type === 'pick' || U.sheet.type === 'bench' ? sheetPick() : U.sheet.type === 'player' ? sheetPlayer() : U.sheet.type === 'offer' ? sheetOffer() : U.sheet.type === 'moment' ? sheetMoment() : U.sheet.type === 'rapido' ? sheetRapido() : U.sheet.type === 'nomeForm' ? sheetNomeForm() : U.sheet.type === 'salvar' ? sheetSalvar() : U.sheet.type === 'compare' ? sheetCompare() : U.sheet.type === 'verba' ? sheetVerba() : U.sheet.type === 'passe' ? sheetPasse() : '';
+    const html = !U.sheet || (!S && U.sheet.type !== 'clubPreview') ? null : U.sheet.type === 'clubPreview' ? sheetClubPreview() : U.sheet.type === 'avatar' ? sheetAvatar() : U.sheet.type === 'pick' || U.sheet.type === 'bench' ? sheetPick() : U.sheet.type === 'player' ? sheetPlayer() : U.sheet.type === 'offer' ? sheetOffer() : U.sheet.type === 'moment' ? sheetMoment() : U.sheet.type === 'rapido' ? sheetRapido() : U.sheet.type === 'nomeForm' ? sheetNomeForm() : U.sheet.type === 'salvar' ? sheetSalvar() : U.sheet.type === 'compare' ? sheetCompare() : U.sheet.type === 'verba' ? sheetVerba() : U.sheet.type === 'passe' ? sheetPasse() : U.sheet.type === 'indicar' ? sheetIndicar() : '';
     // o editor de visual atualiza no lugar, sem reabrir a folha a cada toque
     if (el && html !== null && U.sheet.type === 'avatar' && el.dataset.type === 'avatar') { const sh = el.querySelector('.sheet'); const y = sh.scrollTop; sh.innerHTML = `<div class="grab"></div>${html}`; sh.scrollTop = y; return; }
     if (el) el.remove();
@@ -6116,6 +6189,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     onbStart: () => { const nm = (document.getElementById('coach-name').value || '').trim() || 'Técnico'; S = G.newCareer((Date.now() & 0x7fffffff) >>> 0, U.onb.club, nm, U.onb.persona); S.coach.avatar = U.onb.avatar || randomAvatar(); G.abreSponsor(S); U.view = 'central'; save(); render(); window.scrollTo(0, 0); },
     contaModo: el => { U.conta.modo = el.dataset.v; U.conta.erro = ''; render(); },
     contaVoltar: () => { U.boot = 'jogo'; U.conta.gate = false; render(); window.scrollTo(0, 0); },
+    indicar: el => { compartilharIndicacao(el.dataset.k || 'geral'); },
+    indicarNao: () => { indicDados().dispensou++; if (U.post) U.post.indicar = false; save(); render(); },
+    copiarIndicacao: () => { const t = document.getElementById('indic-txt'); if (!t) return; t.select(); try { document.execCommand('copy'); toast('Mensagem copiada. Cola no WhatsApp do seu amigo.', 'gold', 3000); } catch (e) { toast('Segura no texto e copia.', 'gold', 3000); } },
     abreEntrar: () => { portaConta('entrar', false); },
     contaEnviar: async () => {
       if (U.conta.ocupado) return;
