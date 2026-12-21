@@ -1,34 +1,54 @@
-# Brasfut
+# Prancheta FC (repo brasfut)
 
-Jogo de técnico de futebol brasileiro. Leia `PLANO.md` antes de começar qualquer coisa.
+Jogo de técnico de futebol brasileiro, no ar em https://prancheta-fc-one.vercel.app. Público de 15 a 30 anos. Leia `PLANO.md` e `docs/` antes de começar qualquer coisa.
 
 ## Estrutura
 
 ```
 jogo/        código do jogo
-  engine.js    motor de partida, atributos, bola parada (sem DOM)
+  engine.js    motor de partida, atributos, bola parada, posturas (sem DOM)
   comps.js     calendário, tabelas, mata-mata (sem DOM)
-  game.js      regras de carreira, economia, mercado, estrutura (sem DOM)
+  game.js      regras de carreira, economia, mercado, estrutura, patrocínio (sem DOM)
   ui.js        interface (único arquivo com DOM)
+  nuvem.js     conta, save na nuvem, pagamento e cupom (Supabase)
+  site.html    fonte da landing
   styles.css   estilos
   rosters.js   elencos reais, gerado por dados/v4/gen_v4.py
   clubs.js     clubes das Séries A a D, gerado por dados/v4/gen_v4.py
   foreign.js   clubes da Libertadores e Sul-Americana, gerado por dados/v5/gen_v5.py
-  build.py     junta tudo num index.html
-  index.html   saída do build, é o que vai publicado
+  build.py     junta tudo e gera app/index.html (landing) e app/jogar/index.html (o jogo)
 
+app/         o que a Vercel publica (páginas estáticas, /jogar, /api/ping, vercel.json)
+supabase/    funções (criar-pagamento, mp-webhook) e migrações
 dados/       pipeline de dados (Transfermarkt, SofaScore, Wikipédia)
-testes/      testes de motor e carreira
+testes/      testes de motor e carreira; testes/ferramentas/ tem simulador, calibrador e tour de telas
+docs/        auditoria, backlog e lições do Brasileirinho (cópia dos docs do projeto no Claude)
 ```
 
 ## Como rodar
 
 ```bash
-cd jogo && python3 build.py          # gera index.html
-node -e "require('./game.js')"       # confere que carrega
+cd jogo && python3 build.py && node -e "require('./game.js')" && cd ..   # build e confere que carrega
+node testes/ferramentas/sim.cjs CRU 1 7                         # uma temporada no Node (rodar da raiz)
+node testes/test_career.js                                      # 6 carreiras de uma temporada (rodar da raiz)
 ```
 
-Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node sem navegador. Use isso para simular temporadas antes de mexer na tela.
+Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node sem navegador. Use isso para simular temporadas antes de mexer na tela. Detalhes em `testes/ferramentas/LEIA.md`.
+
+## Publicação
+
+- `git push` na `main` publica sozinho na Vercel (prancheta-fc-one.vercel.app). Não existe ambiente de teste: todo push vai para jogadores reais.
+- Supabase: projeto `prancheta-fc`, id `jyncmnjhcfznznggcxef`, região sa-east-1, plano gratuito. Um cron da Vercel chama `/api/ping` todo dia às 09:17 UTC para o projeto não pausar; `select * from sistema;` mostra a hora do último ping. Se o site disser "Sem conexão" no cadastro, confira primeiro se o projeto está pausado.
+- Funções do Supabase: publicar sempre a partir de `supabase/functions/`. Os segredos (`MP_ACCESS_TOKEN`) ficam só no painel do Supabase; o Pedro coloca, ninguém digita token em chat ou em código.
+
+## Estado do produto (21/12/2026)
+
+- **Fluxo:** joga a 1ª partida sem conta; depois do 1º jogo pede cadastro (`precisaConta`/`portaConta` no `ui.js`). Estadual e 1º turno grátis; depois pede o Passe de Técnico, R$ 59, pagamento único pelo Mercado Pago (`PASSE_TRAVA = true` no `game.js`).
+- **Pagamento:** funções `criar-pagamento` e `mp-webhook`; tabelas `profiles` (passe), `pagamentos`, `checkouts` (gravado antes de ir ao Mercado Pago). O webhook nunca recebeu um pagamento real: o caminho "pagou, passe liberado" ainda não foi provado em produção. Não mexer em pagamento sem o Pedro pedir. Testes nunca concluem pagamento no checkout.
+- **Parceiros (30% de comissão):** cupom validado na tabela `cupons` (RPC `validar_cupom`); link `?ref=CODIGO` preenche o cupom. Cadastrar: `insert into cupons (codigo, parceiro, contato) values ('JOAOFC', 'João', '@joao');`. Repasse: `select * from repasses;`. O cupom `TESTECRIADOR` existe desativado, só para teste.
+- **Patrocínio:** decisão definitiva até o fim do contrato, sem botão de "recomendado". A tela mostra toda a informação (por mês, duração, luvas, bônus, garantido, média por temporada, vale até) e pede confirmação. Paga 12 parcelas por temporada, dezembro incluído. As marcas são reais, por nome, sem logo: decisão do Pedro, não trocar por inventadas.
+- **Motor:** posturas recalibradas em 21/12 (mais forte ganha mais atacando, mais fraco perde menos se fechando). Série A em cerca de 2,5 gols por jogo. Antes de mexer em `MENT` ou `P` no `engine.js`, rode `testes/ferramentas/tune.cjs` e `sim.cjs` com várias sementes.
+- **Pendências e histórico:** `docs/auditoria-temporada-completa.md` (itens 48 a 101, com o que foi feito) e `docs/prancheta-backlog.md`.
 
 ## Convenções
 
@@ -38,17 +58,20 @@ Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node se
 - **Toda decisão mexe em pelo menos duas moedas:** dinheiro, tempo e humor da torcida.
 - **Avise quando a compra não vale.** Se a obra não traz retorno hoje, o jogo diz isso antes de o jogador gastar.
 - Preços do clube saem de uma constante por clube, não de número solto.
-- **Data real, dinheiro mensal.** O calendário tem dia e mês de verdade: rodada de liga e de estadual no domingo, copas no meio de semana. Folha, cota de TV, patrocínio e manutenção caem na última data de cada mês. Em dezembro o clube paga duas folhas (o mês e o décimo terceiro). Nenhuma tela fala em "semana X de Y": fala a data.
+- **Data real, dinheiro mensal.** O calendário tem dia e mês de verdade: rodada de liga e de estadual no domingo, copas no meio de semana. Folha, cota de TV, patrocínio e manutenção caem na última data de cada mês. Em dezembro o clube paga duas folhas (o mês e o décimo terceiro). Nenhuma tela fala em "semana X de Y": fala a data. Salário é sempre "por mês".
+- **Ignorar tem preço**, mas só o que apareceu na tela: "Avançar até o próximo jogo" para quando chega evento ou proposta nova.
+- Rótulos inferidos ou não conferidos levam [Inferência] ou [Não verificado] nos docs e nas respostas ao Pedro.
 
 ## Antes de publicar
 
 1. `python3 build.py`
 2. Simular pelo menos uma temporada completa no Node e conferir gols por jogo, vitórias do mandante e caixa dos clubes.
-3. Testar as telas em 390px, 820px e 1440px, no claro e no escuro.
-4. Publicar no mesmo artifact, sem criar link novo.
+3. Testar as telas em 390px, 820px e 1440px, no claro e no escuro (`testes/ferramentas/tour.cjs`).
+4. Depois do push, abrir o site publicado e jogar até a porta de conta sem erro de JavaScript.
 
 ## Não fazer
 
-- Jogo de azar de qualquer tipo. O público é infantil.
+- Jogo de azar de qualquer tipo.
 - Reproduzir escudo, logo de marca ou foto sem confirmação de direito.
 - Marcar como verificado o que não foi verificado.
+- Publicar a cópia de teste com as travas de conta e passe desligadas.

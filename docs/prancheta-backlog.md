@@ -1,0 +1,74 @@
+# Prancheta FC: o que já foi feito e o que falta
+
+Lista viva. Atualizada em 21/12/2026, no fim do dia.
+Os números são fixos: dá para dizer "faz o 41" que se sabe qual é.
+Itens 48 a 101 estão em `auditoria-temporada-completa.md`, com o estado de cada um.
+
+---
+
+## Feito em dezembro e no ar
+
+| # | O que |
+|---|---|
+| 12 | Pagamento em produção: Mercado Pago Checkout Pro, R$ 59, pagamento único. `PASSE_TRAVA = true`. Estadual e 1º turno grátis |
+| 26, 46, 101 | Supabase pausou duas vezes por inatividade (plano gratuito). Restaurado em 21/12 e com ping diário pela Vercel (`/api/ping`, 09:17 UTC). [Não verificado] se o ping basta para não pausar; a alternativa é o plano Pro |
+| 38 | Jogar antes de criar conta: conta pedida só depois do 1º jogo |
+| 39 | Auditoria mobile em 390 px, claro e escuro |
+| 40 | Indicação sem benefício, nos picos de emoção |
+| 96, 97, 99 | Cupom de parceiro validado na tabela `cupons`, campo acima do botão de compra, atribuição gravada em `checkouts` antes do Mercado Pago |
+| 98 | Link de parceiro `?ref=CODIGO` preenche o cupom sozinho |
+| 100 | Passe local desligado quando o servidor diz que a conta não tem passe |
+| 48 a 94 | Auditoria inteira (bugs, textos, layout, fluxo, motor). Ver o doc da auditoria |
+
+### Conferências (números, não opinião)
+
+- 21/12: cadastro em 2,4 s, login, save e checkout até a tela do Mercado Pago (R$ 59, Pix, cartão, boleto) conferidos no site publicado, sem concluir pagamento.
+- 21/12: Série A entre 2,47 e 2,51 gols por jogo no Node; mandante vence 44 a 45%.
+- 21/12: robô de temporada inteira com 0 erro de JavaScript; telas em 390, 820 e 1440 px sem estouro de largura.
+- Banco em 21/12: 7 contas (2 reais, 5 de teste, uma delas criada no teste de hoje), nenhuma conta real nova entre 8/12 e 21/12, período em que o projeto ficou pausado. Zero pagamentos.
+
+---
+
+## Falta
+
+| # | O que | Tamanho | Nota |
+|---|---|---|---|
+| 95 / 15 | Provar o webhook com um pagamento real | 15 min | Único elo nunca provado. Pedro adiou ("agora não") |
+| 41 | Marcador de funil anônimo (abriu, configurou, jogou o 1º, cadastrou, pagou) | meio dia | O site não mede nada hoje |
+| 14 | Painel do parceiro (inscrição, aprovação, quanto tem a receber) | 1 dia | Hoje o repasse sai de `select * from repasses;` |
+| 43 | Edge do login: quem joga deslogado uma carreira nova e depois loga pode sobrescrever a da nuvem | 1 h | Afeta só quem já é usuário |
+| 44 | Limpar contas de teste `prancheta.qa.*` | 1 min | Pede confirmação |
+| 102 | Cerca de 30 textos ainda usam "semana" como taxa ou duração ("camisas por semana", "Resultados da semana") | 2 h | Passada só de textos |
+| 103 | Curva de XP: subir 3× mais devagar também tira recompensa do período grátis. Avaliar curva rápida no começo e lenta depois | 1 h | [Inferência] |
+| 1.1 | Buracos de economia do Brasileirinho: sem limite de vendas por temporada e sem trava de revenda | meio dia | `licoes-do-brasileirinho.md` |
+| 1.2 | Placares extremos (até 14 gols somados em 18/11), não medidos depois da recalibração | 1 h | |
+| 10 | Mural de ideias com voto | 1 dia | Moderação desde o dia 1 |
+| 17 | Botão "pedir para um adulto pagar" | meio dia | |
+| 27 | Decidir os 50 escudos brasileiros (`/comparar`) | 1 h do Pedro | |
+| 28 | 28 clubes sul-americanos sem escudo | | Continuam na sigla |
+
+## Promessas que o produto não cumpre
+
+| # | O que |
+|---|---|
+| 19 | A página de privacidade diz que o jogo não coleta nada. Agora tem conta, pagamento e cupom |
+
+## Decisões do Pedro, fora do código
+
+| # | O que |
+|---|---|
+| 21 | Quando e como paga o parceiro; venda estornada depois de comissionada |
+| 22 | Contador: pessoa física ou PJ, nota fiscal |
+| 23 | Suporte: qual caixa alguém olha, respostas prontas |
+| 24 | Domínio próprio (o Mercado Pago está cadastrado com o endereço da Vercel) |
+| 25 | Apple: vídeo no aparelho, campo Notes, resposta no Resolution Center |
+| 47 | Instagram @prencheta.fc (typo) |
+| 85 | Patrocinadores são marcas reais por nome, sem logo. Decidido: ficam |
+
+## Já resolvido e registrado
+
+- Preço R$ 59, pagamento único. Comissão de parceiro 30%.
+- Caminho: jogar primeiro, conta depois do 1º jogo, passe depois do 1º turno.
+- Patrocínio: escolha definitiva até o fim do contrato, sem "recomendado", com toda a informação na tela.
+- Foto de jogador não é viável na nossa escala (5.898 jogadores).
+- Os 156 escudos brasileiros originais seguem no jogo, risco assumido.
