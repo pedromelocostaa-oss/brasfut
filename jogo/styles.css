@@ -85,6 +85,13 @@ main { padding: 16px; padding-block: 16px 24px; max-width: 1240px; width: 100%; 
 @media (min-width: 720px) { .grid.g2 { grid-template-columns: 1fr 1fr; } .grid.g-hub { grid-template-columns: 1.2fr 1fr; } }
 @media (min-width: 760px) and (max-width: 1179px) { .grid.g-hub { grid-template-columns: 1fr 1fr; } .grid.g-hub .hub-mid { grid-column: 1 / -1; order: -1; } }
 @media (min-width: 1180px) { .grid.g-hub { grid-template-columns: 300px minmax(0, 1fr) 330px; } }
+/* Celular: o jogo do dia vem primeiro; tecnico depois; tabela e noticias; campanha e temporada por ultimo. */
+@media (max-width: 759px) {
+  .grid.g-hub .hub-mid { order: -1; }
+  .grid.g-hub .hub-left { display: contents; }
+  .grid.g-hub .hub-right { order: 1; }
+  .grid.g-hub .hub-left-tail { order: 2; }
+}
 .stack { display: grid; gap: 16px; min-width: 0; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
@@ -213,6 +220,8 @@ table.tbl tr.g4 td.pos { color: var(--ima); }
 table.tbl tr.z4 td.pos { color: var(--cartao); }
 table.tbl .cl { display: flex; align-items: center; gap: 8px; }
 table.tbl .pts { font-family: var(--f-display); font-weight: 900; font-size: 19px; }
+/* Numeros da tabela na mesma familia dos pontos: a fonte de texto tem zero cortado e destoava do P. */
+table.tbl td:not(:nth-child(2)):not(.pos):not(.pts) { font-family: var(--f-display); font-weight: 700; font-size: 17px; }
 .form { display: inline-flex; gap: 3px; }
 .form i { width: 8px; height: 8px; border-radius: 50%; display: block; background: var(--linha); }
 .form i.V { background: var(--verde); } .form i.E { background: var(--tinta2); } .form i.D { background: var(--cartao); }
@@ -870,3 +879,9 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 .sd-r:first-of-type { border-top: 0; }
 .sd-r .sg { font-weight: 800; font-size: 15px; white-space: nowrap; }
 .sd-r .sg.p { color: var(--verde); } .sd-r .sg.n { color: var(--cartao); }
+
+/* Mercado: resumo de dinheiro numa faixa; quebra sozinho no celular. */
+.mkt-resumo { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.mkt-resumo .lnk { margin-left: auto; color: var(--ima); font: 700 13px var(--f-texto); background: none; border: 0; cursor: pointer; padding: 6px 0; }
+/* Filtros que rolam de lado: um degradê na borda direita mostra que tem mais. */
+.chips.rola { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }

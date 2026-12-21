@@ -260,9 +260,13 @@
     const naTela = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     return !naTela;
   }
-  function avisoTelaInicio() {
+  // Topo da Central so na primeira sessao depois do 1o jogo; depois desce para o fim da Central e continua la ate "Ja entendi".
+  function avisoTelaInicio(posicao) {
     if (!riscoApagar() || S.avisoTela || (S.meusJogos || 0) < 1) return '';
-    return `<div class="notice warn" id="aviso-tela"><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
+    if (!U._avisoContado) { U._avisoContado = true; S.avisoAberturas = (S.avisoAberturas || 0) + 1; }
+    const noTopo = (S.avisoAberturas || 1) <= 1;
+    if ((posicao === 'topo') !== noTopo) return '';
+    return `<div class="notice warn" id="aviso-tela"${noTopo ? '' : ' style="margin-top:16px"'}><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="comoSalvar">Como faço</button><button class="btn ghost" data-act="avisoOk">Já entendi</button></div></div>`;
   }
 
@@ -691,8 +695,9 @@
   }
   function eventCard() {
     const ev = S.life && S.life.event; if (!ev || ev.week !== S.round) return '';
-    return `<section class="card press" id="evento"><div class="head"><h2><span class="inf-ic gold">${IC_BOLT}</span>${esc(ev.title)}${hint('Acontecimento da semana. Cada escolha mostra o efeito antes. Se não decidir até o fim da semana, nada muda.')}</h2></div>
+    return `<section class="card press" id="evento"><div class="head"><h2><span class="inf-ic gold">${IC_BOLT}</span>${esc(ev.title)}${hint('Acontecimento da data. Cada escolha mostra o efeito antes. Vale só até a próxima data.')}</h2></div>
       <p class="small" style="margin:0 0 10px">${esc(ev.txt)}</p>
+      ${G.SILENCIO[ev.k] ? `<p class="tiny" style="margin:-4px 0 10px;color:var(--ambar)">${esc(G.SILENCIO[ev.k])}</p>` : ''}
       <div class="stack" style="gap:8px">${ev.opts.map((o, i) => `<button class="opt" data-act="evento" data-i="${i}"><b>${esc(o.l)}</b><span class="small muted">${esc(o.effTxt)}</span></button>`).join('')}</div></section>`;
   }
   function promiseLine(pr) {
@@ -706,7 +711,7 @@
   function formacaoCard() {
     const c = S.coach; const lic = G.LIC[c.lic || 'B']; const sd = c.study; const pv = c.provisional;
     const opts = G.studyOptions(S);
-    const row = o => `<div class="pr-row"><span><b>${esc(o.name)}</b><span class="tiny muted">${esc(o.txt)}${o.kind === 'curso' ? ' Curso do jogo.' : ''}</span></span><span>${o.done ? '<span class="tag good">Concluído</span>' : sd && sd.k === o.k ? `<span class="tag blue">Estudando · até ${dataFds(sd.left)}</span>` : `<button class="btn ${o.locked || sd ? '' : 'primary'}" data-act="study" data-k="${o.k}" ${o.locked || sd ? 'aria-disabled="true"' : ''} ${tipA(o.locked ? `Precisa da ${o.req} antes.` : sd ? 'Um curso por vez.' : `O clube paga ${fmt(o.price)}. Termina em ${dataFds(o.weeks)}. Enquanto estuda, seus jogadores recuperam 2 a menos de condição por rodada.`)}>Até ${dataFds(o.weeks)} · ${fmt(o.price)}</button>`}</span></div>`;
+    const row = o => `<div class="pr-row"><span><b>${esc(o.name)}</b><span class="tiny muted">${esc(o.txt)}${o.kind === 'curso' ? ' Curso do jogo.' : ''}${o.done ? '' : ` <span style="color:var(--ambar)">Custo real: até ${dataFds(o.weeks)}, o elenco recupera 2 a menos de condição por rodada.</span>`}</span></span><span>${o.done ? '<span class="tag good">Concluído</span>' : sd && sd.k === o.k ? `<span class="tag blue">Estudando · até ${dataFds(sd.left)}</span>` : `<button class="btn ${o.locked || sd ? '' : 'primary'}" data-act="study" data-k="${o.k}" ${o.locked || sd ? 'aria-disabled="true"' : ''} ${tipA(o.locked ? `Precisa da ${o.req} antes.` : sd ? 'Um curso por vez.' : `O clube paga ${fmt(o.price)}. Termina em ${dataFds(o.weeks)}. Enquanto estuda, seus jogadores recuperam 2 a menos de condição por rodada.`)}>Até ${dataFds(o.weeks)} · ${fmt(o.price)}</button>`}</span></div>`;
     return `<section class="card"><div class="head"><h2>Formação do técnico${hint('Licenças reais da CBF Academy (cargas e preços de 2025). A Pró é exigida na Série A e nos torneios da Conmebol; sem ela, a CBF dá licença provisória até o fim da temporada. Cursos livres são do jogo. Um curso por vez.')}</h2><span class="tag ${c.lic === 'PRO' ? 'good' : 'blue'}">${esc(lic.name)}</span></div>
       ${pv ? `<div class="notice warn small" style="margin-bottom:10px"><b>Licença provisória:</b> conclua a ${esc(G.LIC[pv.need].name)} até o fim de ${pv.year}, ou a confiança cai 10.</div>` : ''}
       ${sd ? `<div class="build"><div class="row between small"><b>Estudando: ${esc(sd.name)}</b><span class="muted">termina em ${dataFds(sd.left)}</span></div><div class="bar"><i style="width:${Math.round((sd.total - sd.left) / sd.total * 100)}%"></i></div></div>` : ''}
@@ -721,7 +726,7 @@
     const c = club(me()); const cash = c.cash; const conf = Math.round(S.board.conf); const mor = Math.round(S.morale);
     const pers = E.PERSONAS[S.coach.persona] || { label: '' };
     const lv = S.coach.level, xp = S.coach.xp; const cur = G.LEVELS[lv - 1] || 0, nxt = G.LEVELS[lv] || cur + 1000;
-    const pctXp = Math.min(100, (xp - cur) / (nxt - cur) * 100);
+    const pctXp = Math.max(0, Math.min(100, (xp - cur) / (nxt - cur) * 100));
     const lic = (G.LIC[S.coach.lic || 'B'] || { name: '' }).name;
     const cargo = cargoRotulo(conf);
     return `<section class="card coachcard">
@@ -785,11 +790,11 @@
 
   function vCentral() {
     if (S.fired) return vFired();
-    const avTela = avisoTelaInicio();
+    const avTela = avisoTelaInicio('topo');
     // Antes de entrar em campo, a primeira decisão é o patrocinador. Enquanto
     // estiver pendente, a Central mostra só essa escolha, sem o campo e sem o
     // botão Jogar. Depois de escolher, a Central abre normal.
-    if (G.sponsorPending(S)) return `${avTela}<div class="onb stack" style="max-width:1000px;gap:16px">
+    if (G.sponsorPending(S) && !S.seasonOver) return `${avTela}<div class="onb stack" style="max-width:1000px;gap:16px">
       <div class="row">${badge(me(), 'lg')}<div><div class="eyebrow">${esc(club(me()).name)} · ${DIVN[club(me()).div]}</div><h1 style="font-size:clamp(26px,5vw,40px);line-height:1">Escolha seu patrocinador</h1></div></div>
       <p class="small muted" style="margin:0">É a primeira decisão, antes de entrar em campo. A marca fica na camisa e paga todo mês. Assim que você escolher, o jogo abre com o próximo jogo e o botão de jogar.</p>
       ${sponsorCard()}
@@ -848,7 +853,7 @@
       }
     }
     // ESQUERDA: o técnico e o clube
-    const left = coachCard() + promisesCard() + campanhaCard() + temporadaCard();
+    const left = coachCard() + promisesCard() + `<div class="stack hub-left-tail">${campanhaCard() + temporadaCard()}</div>`;
     // CENTRO: o jogo (c1) e o mercado como aviso
     const w = G.windowInfo(S.round);
     const offers = S.market.offers.length;
@@ -864,12 +869,12 @@
       <div class="stack hub-left">${left}</div>
       <div class="stack hub-mid">${mid}</div>
       <div class="stack hub-right">${right}</div>
-    </div>`;
+    </div>${avisoTelaInicio('fim')}`;
   }
 
   function levelCard() {
     const lv = S.coach.level, xp = S.coach.xp; const cur = G.LEVELS[lv - 1] || 0, nxt = G.LEVELS[lv] || cur + 1000;
-    const pct = Math.min(100, (xp - cur) / (nxt - cur) * 100);
+    const pct = Math.max(0, Math.min(100, (xp - cur) / (nxt - cur) * 100));
     const nextUnl = Object.entries(G.UNLOCKS).find(([l]) => +l > lv);
     return `<section class="card"><div class="lvl"><button class="av-lvl" data-act="editAvatar" aria-label="Editar visual do técnico" ${tipA('Editar o visual do técnico. O número é o seu nível.')}>${avatarSVG(S.coach.avatar, me(), 56)}<span class="n-badge">${lv}</span></button><div style="flex:1;min-width:0"><div class="row between"><b>${G.LEVEL_TITLES[lv - 1]}${hint(XP_TIP)}</b><span class="small muted num">${xp - cur} / ${nxt - cur} XP</span></div><div class="xpbar" style="margin-top:6px"><i style="width:${pct}%"></i></div>
       <div class="tiny muted" style="margin-top:6px">${nextUnl ? `Nível ${nextUnl[0]} libera: ${nextUnl[1].join(', ')}` : 'Todas as formações liberadas'}</div></div></div></section>`;
@@ -902,7 +907,7 @@
       <div><div class="eyebrow">Campeões de ${h.year}</div><div class="champs">${[['Série A', h.champs.A], ['Série B', h.champs.B], ['Série C', h.champs.C], ['Série D', h.champs.D], ['Copa do Brasil', h.champs.CDB]].concat(h.champs.LIB ? [['Libertadores', h.champs.LIB], ['Sul-Americana', h.champs.SUL]] : []).map(([l, id]) => `<div><span class="muted">${l}</span>${champ(id)}</div>`).join('')}</div></div>
       <div><div class="eyebrow">Artilheiros da ${esc(h.league)}</div><ol class="small" style="margin:6px 0 0;padding-left:20px">${h.scorers.map(s => `<li>${esc(s.n)} (${esc(club(s.club).name)}): ${s.g} gols</li>`).join('')}</ol></div>
       <div class="small">Premiação: <b>${fmt(h.prize + (h.cupPrize || 0) + (h.contPrize || 0))}</b>${h.titleBonus ? ` · Bônus de título do patrocinador: <b>${fmt(h.titleBonus)}</b>` : ''} · XP da temporada: <b>+${h.xp}</b></div>
-      ${h.dezembro ? `<div class="small muted">Dezembro sem jogo: entrou <b class="pos-c">${fmt(h.dezembro.tv)}</b> de TV e saíram <b class="neg-c">${fmt(Math.abs(h.dezembro.wage))}</b> de folha mais décimo terceiro.</div>` : ''}
+      ${h.dezembro ? `<div class="small muted">Dezembro sem jogo: entrou <b class="pos-c">${fmt(h.dezembro.tv)}</b> de TV${h.dezembro.sponsor ? ` e <b class="pos-c">${fmt(h.dezembro.sponsor)}</b> de patrocínio` : ''}, e saíram <b class="neg-c">${fmt(Math.abs(h.dezembro.wage))}</b> de folha mais décimo terceiro.</div>` : ''}
       ${G.sponsorPending(S) ? '<div class="notice info small">O contrato de patrocínio terminou. As novas propostas aparecem na Central quando a temporada começar.</div>' : ''}
       <div class="row between" style="gap:8px;flex-wrap:wrap"><span class="small muted">Mostra sua temporada pra alguém.</span><button class="btn" data-act="indicar" data-k="temporada">Mandar pro amigo</button></div>
       <button class="btn primary big block" data-act="nextSeason" ${tipA('Aplica acessos e rebaixamentos, envelhece o elenco e começa um novo ano com estaduais, Copa do Brasil e Brasileirão.')}>Começar temporada ${h.year + 1}${nextDiv !== h.div ? ' na ' + DIVN[nextDiv] : ''}</button>
@@ -914,11 +919,14 @@
   const SECTOR = { 'Banco': 'ima', 'Banco digital': 'ima', 'Pagamentos': 'ima', 'Bebidas': 'cartao', 'Alimentos': 'ouro', 'Tecnologia': 'verde', 'Telefonia': 'verde', 'Varejo': 'ouro', 'Moda': 'cartao', 'Beleza': 'cartao', 'Limpeza': 'verde', 'Energia': 'ouro', 'Combustível': 'ouro', 'Aviação': 'ima', 'Saúde': 'verde', 'Aluguel de carros': 'verde', 'Automóveis': 'ima', 'Delivery': 'cartao' };
   function brandMark(b, sm) { return `<span class="brandmark ${sm ? 'sm' : ''}" style="--bs:var(--${SECTOR[b.cat] || 'ima'})"><b>${esc(b.name)}</b>${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`; }
   function seasonsLbl(r) { const s = Math.round(r / 12); return s >= 1 ? `${s} ${plural(s, 'temporada', 'temporadas')}` : `${r} ${plural(r, 'mês', 'meses')}`; }
+  // Mes e ano da ultima parcela: o contrato paga 12 parcelas por temporada, de janeiro a dezembro.
+  function fimContrato(meses) { const i0 = S.seasonOver ? 12 : T.monthOf(S.year, S.round); const i = i0 + meses - 1; return `${T.MES[i % 12]} de ${S.year + Math.floor(i / 12)}`; }
   function sponsorCard() {
+    const exV = 15;
     const offers = S.sponsorOffers || []; const renew = (S.history || []).length > 0 || S.round > 0;
     const perf = G.sponsorPerf(S); const pp = Math.round((perf - 1) * 100);
     return `<section class="card spons" id="spons"><div class="head"><h2>Propostas de patrocínio${hint(SPONS_TIP)}</h2><span class="tag gold">Decisão pendente</span></div>
-      <p class="small" style="margin:0 0 4px">${renew ? 'O contrato anterior acabou. ' : ''}Três marcas querem estampar a camisa do ${esc(club(me()).name)}. Escolha uma para começar a jogar.</p>
+      <p class="small" style="margin:0 0 4px">${renew ? 'O contrato anterior acabou. ' : ''}Três marcas querem estampar a camisa do ${esc(club(me()).name)}. Escolha uma para começar a jogar. A escolha vale até o fim do contrato: não dá para trocar no meio.</p>
       ${renew && pp ? `<p class="tiny muted" style="margin:0 0 4px">A campanha ${pp > 0 ? 'valorizou' : 'desvalorizou'} as propostas em ${Math.abs(pp)}%.</p>` : ''}
       <div class="offers">${offers.map((o, i) => `<article class="offer" style="--bs:var(--${SECTOR[o.brand.cat] || 'ima'})">
         ${brandMark(o.brand)}
@@ -930,9 +938,16 @@
           ${o.winBonus ? `<span>Por vitória</span><b class="num pos-c">+${fmt(o.winBonus)}</b>` : ''}
           ${o.titleBonus ? `<span>Se for campeão</span><b class="num pos-c">+${fmt(o.titleBonus)}</b>` : ''}
           <span class="tot">Garantido em ${seasonsLbl(o.rounds)}${hint('Valor por mês vezes a duração, mais as luvas. Bônus por vitória e por título vêm por cima e não estão somados.')}</span><b class="tot num">${fmt(o.total + (o.signing || 0))}</b>
+          <span>Média garantida por temporada</span><b class="num">${fmt(Math.round((o.total + (o.signing || 0)) / (o.rounds / 12)))}</b>
+          <span>Vale até</span><b>${fimContrato(o.rounds)}</b>
         </div>
+        ${o.winBonus ? `<p class="tiny muted" style="margin:6px 0 0">Conta de exemplo: ${exV} vitórias no ano somam mais ${fmt(o.winBonus * exV)} por temporada.</p>` : ''}
+        ${o.titleBonus ? `<p class="tiny muted" style="margin:6px 0 0">O bônus de título paga uma vez por temporada em que você ganhar a sua série, a Copa do Brasil ou um torneio da Conmebol.</p>` : ''}
+        ${o.kind === 'alto' ? '<p class="tiny muted" style="margin:6px 0 0">Na renovação, o valor sobe ou desce até 15% conforme a campanha contra o esperado pelo elenco.</p>' : ''}
         <p class="tiny muted offer-txt">${esc(o.pitch)}</p>
-        <button class="btn primary block" data-act="signSponsor" data-i="${i}">Assinar</button>
+        ${U.spConf === i
+          ? `<div class="stack" style="gap:6px"><p class="small" style="margin:0"><b>Não dá para trocar depois.</b> ${esc(o.brand.name)} fica na camisa até ${fimContrato(o.rounds)}.</p><button class="btn primary block" data-act="signSponsor" data-i="${i}">Confirmar com ${esc(o.brand.name)}</button><button class="btn ghost block" data-act="spConfNao">Voltar e comparar</button></div>`
+          : `<button class="btn primary block" data-act="spConf" data-i="${i}">Escolher ${esc(o.brand.name)}</button>`}
       </article>`).join('')}</div>
       <p class="tiny muted" style="margin:10px 0 0">A cota de TV continua entrando todo mês; o patrocínio vem por cima. Empresas citadas só pelo nome, sem logo e sem vínculo real com o jogo.</p></section>`;
   }
@@ -1293,10 +1308,13 @@
     const tabs = [['buy', 'Comprar'], ['sell', `Vender${nOff ? ' · ' + nOff : ''}`], ['loans', `<span class="wide-only">Empréstimos</span><span class="narrow-only">Emprést.</span>${myLoans.length ? ' · ' + myLoans.length : ''}`], ['feed', '<span class="wide-only">Movimentações</span><span class="narrow-only">Geral</span>']].concat(a ? [['auction', 'Leilão']] : []);
     if (!tabs.some(x => x[0] === m.tab)) m.tab = 'buy';
     const head = `<section class="card stack" style="gap:12px"><div class="head" style="margin:0"><h2>Mercado${hint(janelaTip() + ' O caixa paga a transferência e o salário precisa caber no teto da folha.')}</h2><span class="tag ${w.open ? 'good' : ''}">${(() => { const W = G.WINDOWS; const cur = W.find(([a, b]) => S.round >= a && S.round <= b); const nxt = W.find(([a]) => S.round < a); return cur ? `Janela aberta até ${T.dateLabel(S.year, cur[1], true)}` : nxt ? `Janela fechada · abre ${T.dateLabel(S.year, nxt[0], true)}` : `Janela fechada até ${S.year + 1}`; })()}</span></div>
-      <div class="fin small"><span>Caixa</span><b class="num">${fmt(club(me()).cash)}</b><span>Espaço na folha${hint(FOLHA_TIP)}</span><b class="num ${G.wageRoom(S) < 0 ? 'neg-c' : ''}">${fmt(G.wageRoom(S))} por mês</b><span>Elenco${hint('Limite de 42 jogadores, contando quem veio emprestado. Mínimo de 18.')}</span><b>${myPlayers().length} de 42</b></div>
-      ${(() => { const vi = G.verbaInfo(S); const folgado = club(me()).cash > 6 * G.wageBill(S, me()); const livre = Math.max(0, club(me()).cash - 3 * G.wageBill(S, me()));
-        return `<div class="row between" style="gap:8px"><span class="small muted">${folgado ? `Dá para gastar até ${fmt(livre)} e ainda guardar 3 folhas.` : vi.used ? 'Verba já pedida nesta janela.' : vi.open ? `Caixa cobre ${dec(club(me()).cash / Math.max(1, G.wageBill(S, me())))} folhas. Precisa de mais? Peça à diretoria.` : 'Verba extra só com a janela aberta.'}</span><button class="btn" data-act="verba" ${tipA('Pede dinheiro extra para reforços. Uma vez por janela; a chance depende da confiança.')}>Pedir verba</button></div>`; })()}
-      <div class="seg wide" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="mktTab" data-v="${k}" aria-pressed="${m.tab === k}">${l}</button>`).join('')}</div></section>`;
+      <div class="seg wide" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="mktTab" data-v="${k}" aria-pressed="${m.tab === k}">${l}</button>`).join('')}</div>      ${(() => {
+        // Caixa, folha, elenco e verba numa faixa so: a lista de jogadores sobe para a primeira tela do celular.
+        const vi = G.verbaInfo(S); const wb = G.wageBill(S, me()); const cx = club(me()).cash;
+        const folgado = cx > 6 * wb; const livre = Math.max(0, cx - 3 * wb);
+        const dica = folgado ? `Dá para gastar até ${fmt(livre)} e ainda guardar 3 folhas.` : vi.used ? 'Verba já pedida nesta janela.' : vi.open ? `Caixa cobre ${dec(cx / Math.max(1, wb))} folhas. Precisa de mais? Peça à diretoria.` : 'Verba extra só com a janela aberta.';
+        return `<div class="mkt-resumo small"><span>Caixa <b class="num">${fmt(cx)}</b></span><span>Folha livre${hint(FOLHA_TIP)} <b class="num ${G.wageRoom(S) < 0 ? 'neg-c' : ''}">${fmt(G.wageRoom(S))}/mês</b></span><span>Elenco <b>${myPlayers().length}/42</b></span><button class="lnk" data-act="verba" ${tipA(dica + ' Uma vez por janela; a chance depende da confiança.')}>Pedir verba</button></div>`;
+      })()}</section>`;
     let body = '';
     if (m.tab === 'buy') {
       const pos = ['', 'GK', 'RB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'ST', 'LW'];
@@ -1321,7 +1339,7 @@
         const line = loan ? `${esc(b.name)} pede emprestado · paga ${Math.round(o.share * 100)}% do salário${o.obligation ? ` · compra obrigatória de <b class="gold-c">${fmt(o.buyFee)}</b>` : ' · volta no fim da temporada'}` : `${esc(b.name)} oferece <b class="gold-c">${fmt(o.fee)}</b>`;
         return `<div class="pcard"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${line} · ${wk <= 1 ? 'vale só para a próxima data' : `vale até ${dataEm(wk - 1)}`}</span></div><div class="pc-act"><button class="btn primary" data-act="offerAccept" data-id="${o.id}" ${w.open ? '' : 'disabled'}>Aceitar</button><button class="btn" data-act="offerRefuse" data-id="${o.id}">Recusar</button></div></div>
           ${!loan ? `<details class="more"><summary>${Math.round(o.fee / o.value * 100)}% do valor de mercado (${fmt(o.value)}) · ver motivos e pedir mais</summary><div class="rchips">${reasonChips(o.reasons || [])}</div><div class="row" style="gap:4px;margin-top:8px"><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="-1" aria-label="Pedir menos">−</button><button class="btn" data-act="offerCounter2" data-id="${o.id}" data-ask="${ask}" ${w.open ? '' : 'disabled'} ${tipA('O comprador tem um teto que você não vê: até ele, fecha; acima, ele melhora uma vez ou desiste.')}>Pedir ${fmt(ask)}</button><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="1" aria-label="Pedir mais">+</button></div></details>` : ''}
-          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar deixa ele insatisfeito até ${dataFds(8)}.</p>` : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% por 4 semanas.</p>` : ''}</div>`;
+          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar ou deixar vencer deixa ele insatisfeito até ${dataFds(8)}.</p>` : p.listed && !loan ? '<p class="tiny muted" style="margin:6px 0 0">Se vencer sem resposta, ele sai da lista de venda.</p>' : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% por 4 semanas.</p>` : ''}</div>`;
       }).join('');
       const mine = myPlayers().filter(p => !p.loan || p.loan.owner === me());
       const xi = new Set(S.lineup.slots || []); const canSell = Math.max(0, myPlayers().length - 18);
@@ -1644,18 +1662,24 @@
     const lojaMes = Math.round((inf.salesWk || 0) * 58 / 12 / 1000) * 1000;
     const maintMes = Math.round(G.infraMaint(inf) * 58 / 12 / 1000) * 1000;
     const spPer = sp ? sp.per : 0;
-    const entra = (c.tv || 0) + spPer + lojaMes;
+    // Bilheteria entra na conta: média dos últimos jogos em casa vezes os jogos em casa até o fim do mês.
+    const gates = S.finance.filter(f => f.type === 'gate' && (f.y || S.year) === S.year).slice(0, 5).map(f => f.amount);
+    const gateMedio = gates.length ? gates.reduce((a, b) => a + b, 0) / gates.length : 0;
+    let casaMes = 0; for (let w = S.round; w < G.WEEKS; w++) { const fx = G.userFixture(S, w); if (fx && fx.isHome && !fx.neutral) casaMes++; if (T.isMonthEnd(S.year, w)) break; }
+    const bilhMes = Math.round(gateMedio * Math.max(casaMes, gates.length ? 2 : 0) / 1000) * 1000;
+    const entra = (c.tv || 0) + spPer + lojaMes + bilhMes;
     const sai = wb + maintMes;
     const saldo = entra - sai;
+    const mesesDeCaixa = saldo < 0 ? Math.floor(c.cash / -saldo) : 99;
     const lanc = S.finance.slice(0, 10).map(f => `<span>${T.dateLabel(f.y || S.year, Math.min(f.r, G.WEEKS) - 1, true)} · ${esc(f.txt)}</span><b class="num ${f.amount < 0 ? 'neg-c' : 'pos-c'}">${f.amount < 0 ? '' : '+'}${fmt(f.amount)}</b>`).join('') || '<span class="muted">Nada ainda. A primeira rodada mexe no caixa.</span><span></span>';
     return `<section class="card"><div class="head"><h2>Finanças${hint('O que entra e sai todo mês de forma fixa. Bilheteria, bicho, bônus e cotas variam conforme a temporada.')}</h2></div>
       <div class="caixao ${c.cash < 0 ? 'neg' : ''}"><span class="eyebrow">Caixa hoje</span><b class="num">${fmt(c.cash)}</b></div>
       <div class="eyebrow grp">Entra por mês</div>
-      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
+      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
       <div class="eyebrow grp">Sai por mês</div>
       <div class="fin"><span>Folha salarial</span><b class="num neg-c">−${fmt(wb)}</b><span>Manutenção da estrutura</span><b class="num ${maintMes ? 'neg-c' : ''}">${maintMes ? '−' + fmt(maintMes) : 'R$ 0'}</b><span class="tot">Sai por mês</span><b class="tot num neg-c">−${fmt(sai)}</b></div>
-      <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. Segure os gastos.`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
-      <p class="tiny muted" style="margin:10px 0 0">Fora isso: bilheteria nos jogos em casa, bicho por resultado, bônus de objetivo e cotas de copa. Em dezembro cai o décimo terceiro (${fmt(wb)}). Teto da folha: ${fmt(c.wageCap)}.</p>
+      <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. ${c.cash <= 0 ? 'O caixa já está negativo: segure os gastos.' : mesesDeCaixa < 6 ? `O caixa de hoje cobre só ${mesesDeCaixa} ${plural(mesesDeCaixa, 'mês', 'meses')} assim. Segure os gastos.` : `O caixa de hoje cobre ${mesesDeCaixa >= 24 ? 'mais de 2 anos' : mesesDeCaixa + ' meses'} assim, sem contar prêmios.`}`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
+      <p class="tiny muted" style="margin:10px 0 0">Fora isso: bicho por resultado, bônus de objetivo, prêmios de copa e da Conmebol. Em dezembro cai o décimo terceiro (${fmt(wb)}). Teto da folha: ${fmt(c.wageCap)}.</p>
       <div class="eyebrow grp">Últimos lançamentos</div>
       <div class="fin small">${lanc}</div></section>`;
   }
@@ -2183,7 +2207,7 @@
       ${(() => { const st = S.lastMatch.stats; if (!st) return ''; return `<section class="card"><div class="head"><h2>Números do jogo${hint('Como os dois times se saíram. A barra mostra de quem foi a vantagem em cada item.')}</h2><span class="tiny muted">${esc(club(fx.h).name)} à esquerda</span></div>${cmpStats(st.lado, st.poss, st.us)}</section>`; })()}
       <section class="card"><div class="head"><h2>Notas do time${hint('Nota de cada jogador na partida, de 4 a 10. Verde: 7 ou mais. Vermelho: abaixo de 6.')}</h2></div><div class="row" style="gap:6px">${r.myRatings.slice(0, 14).map(p => `<span class="chip" style="cursor:default">${esc(shortN(p.n))} <b class="${p.r >= 7 ? 'pos-c' : p.r < 6 ? 'neg-c' : ''}">${dec1(p.r)}</b></span>`).join('')}</div></section>
       <div class="grid g2">
-        <section class="card"><div class="head"><h2>Caixa${hint('O que entrou e saiu do caixa nesta data. Folha, cota de TV e patrocínio só caem na virada do mês.')}</h2>${r.payday ? `<span class="tag gold">Fechamento de ${esc(r.payday)}</span>` : ''}</div><div class="fin">${r.payday ? `<span>Cota de TV</span><b class="num pos-c">+${fmt(fin.tv || 0)}</b>` : '<span class="muted" style="grid-column:1/-1">Fora da virada do mês só entra a bilheteria e o que a loja vende. A folha e a cota de TV caem no último jogo do mês.</span>'}${fin.sponsor ? `<span>Patrocínio · ${esc(r.sponsorName || '')}</span><b class="num pos-c">+${fmt(fin.sponsor)}</b>` : ''}${fin.winBonus ? `<span>Bônus por vitória</span><b class="num pos-c">+${fmt(fin.winBonus)}</b>` : ''}${r.payday ? `<span>Folha salarial</span><b class="num neg-c">${fmt(fin.wage || 0)}</b>` : ''}${fin.gate ? `<span>Bilheteria · ${(r.attendance || 0).toLocaleString('pt-BR')} pessoas${r.fill != null ? ` (${Math.round(r.fill * 100)}%)` : ''}</span><b class="num pos-c">+${fmt(fin.gate)}</b>` : ''}${fin.bonus ? `<span>Bônus dos objetivos</span><b class="num pos-c">+${fmt(fin.bonus)}</b>` : ''}${fin.loja ? `<span>Loja · lucro das camisas</span><b class="num pos-c">+${fmt(fin.loja)}</b>` : ''}${fin.bicho ? `<span>Bicho para o elenco${hint('Prêmio que os jogadores recebem por vitória (6% da folha mensal) ou empate (2,5%), como no futebol brasileiro. Quanto mais o time ganha, mais paga.')}</span><b class="num neg-c">${fmt(fin.bicho)}</b>` : ''}${fin.maint ? `<span>Manutenção da estrutura</span><b class="num neg-c">${fmt(fin.maint)}</b>` : ''}${r.cupQuota ? `<span>Cota da Copa do Brasil</span><b class="num pos-c">+${fmt(r.cupQuota)}</b>` : ''}${r.contPrize ? `<span>Prêmio da CONMEBOL${hint('Valores da CONMEBOL 2026 em dólar, convertidos a R$ 5,30 (câmbio fixo do jogo): cota por jogo em casa e por vitória na fase de grupos, prêmio por fase alcançada e pela final.')}</span><b class="num pos-c">+${fmt(r.contPrize)}</b>` : ''}<span class="tot">Saldo da data</span><b class="tot num ${total < 0 ? 'neg-c' : 'pos-c'}">${total < 0 ? '' : '+'}${fmt(total)}</b></div></section>
+        <section class="card"><div class="head"><h2>Caixa${hint('O que entrou e saiu do caixa nesta data. Folha, cota de TV e patrocínio só caem na virada do mês.')}</h2>${r.payday ? `<span class="tag gold">Fechamento de ${esc(r.payday)}</span>` : ''}</div><div class="fin">${r.payday ? `<span>Cota de TV</span><b class="num pos-c">+${fmt(fin.tv || 0)}</b>` : '<span class="muted" style="grid-column:1/-1">Fora da virada do mês só entra a bilheteria e o que a loja vende. A folha e a cota de TV caem no último jogo do mês.</span>'}${fin.sponsor ? `<span>Patrocínio · ${esc(r.sponsorName || '')}</span><b class="num pos-c">+${fmt(fin.sponsor)}</b>` : ''}${fin.winBonus ? `<span>Bônus por vitória</span><b class="num pos-c">+${fmt(fin.winBonus)}</b>` : ''}${r.payday ? `<span>Folha salarial</span><b class="num neg-c">${fmt(fin.wage || 0)}</b>` : ''}${fin.gate ? `<span>Bilheteria · ${(r.attendance || 0).toLocaleString('pt-BR')} pessoas${r.fill != null ? ` (${Math.round(r.fill * 100)}%)` : ''}</span><b class="num pos-c">+${fmt(fin.gate)}</b>` : ''}${fin.bonus ? `<span>Bônus dos objetivos</span><b class="num pos-c">+${fmt(fin.bonus)}</b>` : ''}${fin.loja ? `<span>Loja · lucro das camisas</span><b class="num pos-c">+${fmt(fin.loja)}</b>` : ''}${fin.bicho ? `<span>Bicho ${r.res === 'E' ? 'do empate' : 'da vitória'}${hint('Prêmio que os jogadores recebem por vitória (6% da folha mensal) ou empate (2,5%), como no futebol brasileiro. Quanto mais o time ganha, mais paga.')}</span><b class="num neg-c">${fmt(fin.bicho)}</b>` : ''}${fin.maint ? `<span>Manutenção da estrutura</span><b class="num neg-c">${fmt(fin.maint)}</b>` : ''}${r.cupQuota ? `<span>Cota da Copa do Brasil</span><b class="num pos-c">+${fmt(r.cupQuota)}</b>` : ''}${r.contPrize ? `<span>Prêmio da CONMEBOL${hint('Valores da CONMEBOL 2026 em dólar, convertidos a R$ 5,30 (câmbio fixo do jogo): cota por jogo em casa e por vitória na fase de grupos, prêmio por fase alcançada e pela final.')}</span><b class="num pos-c">+${fmt(r.contPrize)}</b>` : ''}<span class="tot">Saldo da data</span><b class="tot num ${total < 0 ? 'neg-c' : 'pos-c'}">${total < 0 ? '' : '+'}${fmt(total)}</b></div></section>
         <section class="card"><div class="head"><h2>Diretoria${hint('Variação da confiança neste jogo: o resultado comparado com o esperado pela força dos times e pelo mando, mais o ajuste por estar dentro ou longe da meta.')}</h2>${(c => `<span class="tag ${c[1]}">${c[0]}</span>`)(cargoRotulo(S.board.conf))}</div>
           <div class="meter ${S.board.conf < 30 ? 'warn' : ''}"><div class="lbl">Confiança</div><div class="v num">${Math.round(S.board.conf)}<span class="${r.conf >= 0 ? 'pos-c' : 'neg-c'}" style="font-size:15px;margin-left:6px">${r.conf >= 0 ? '+' : ''}${r.conf}</span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, S.board.conf))}%"></i></div></div>
           ${r.compKey && G.position(S, me(), r.compKey) ? `<div class="row between" style="margin-top:12px"><span class="small muted">Posição · ${esc(keyName(r.compKey))}</span><b class="disp" style="font-size:24px">${G.position(S, me(), r.compKey)}º</b></div>` : ""}
@@ -2214,6 +2238,10 @@
       default: return vCentral();
     }
   }
+  // Degradê na borda dos filtros só quando tem mais chip escondido à direita.
+  function marcaRolagem(el) { el.classList.toggle('rola', el.scrollWidth > el.clientWidth + 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4); }
+  document.addEventListener('scroll', e => { if (e.target && e.target.classList && e.target.classList.contains('chips')) marcaRolagem(e.target); }, true);
+  window.addEventListener('resize', () => document.querySelectorAll('.chips').forEach(marcaRolagem));
   function render() {
     try {
       hideTip();
@@ -2226,6 +2254,7 @@
       U._tela = tela;
       app.innerHTML = shell(content());
       if (U.view === 'match' && U.match) updateMatchUI([]);
+      document.querySelectorAll('.chips').forEach(marcaRolagem);
       renderSheet();
     } catch (e) {
       try { console.error('[prancheta] falha ao desenhar a tela:', e); } catch (_) { }
@@ -2277,7 +2306,9 @@
     avTab: el => { U.avTab = el.dataset.v; if (U.sheet && U.sheet.type === 'avatar') renderSheet(); else render(); },
     avRandom: () => { const a = randomAvatar(); if (U.sheet && U.sheet.type === 'avatar') { S.coach.avatar = a; save(); render(); } else { U.onb.avatar = a; render(); } },
     editAvatar: () => { if (!S.coach.avatar) S.coach.avatar = randomAvatar(); U.sheet = { type: 'avatar' }; renderSheet(); },
-    signSponsor: el => { const sp = G.signSponsor(S, +el.dataset.i); save(); render(); if (sp) { confetti(40); toast(`Contrato assinado com ${esc(G.withB(sp.brand))}.`, 'gold', 3200); } },
+    spConf: el => { U.spConf = +el.dataset.i; render(); const c = document.getElementById('spons'); if (c) c.scrollIntoView({ block: 'nearest' }); },
+    spConfNao: () => { U.spConf = null; render(); },
+    signSponsor: el => { U.spConf = null; const sp = G.signSponsor(S, +el.dataset.i); save(); render(); if (sp) { confetti(40); toast(`Contrato assinado com ${esc(G.withB(sp.brand))}.`, 'gold', 3200); } },
     onbBack: () => { U.onb.step = 1; render(); },
     onbDiv: el => { U.onb.div = el.dataset.v; U.onb.q = ''; render(); },
     tbCont: el => { U.tb.k = el.dataset.v; render(); },

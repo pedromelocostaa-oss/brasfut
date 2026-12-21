@@ -91,6 +91,13 @@ main { padding: 16px; padding-block: 16px 24px; max-width: 1240px; width: 100%; 
 @media (min-width: 720px) { .grid.g2 { grid-template-columns: 1fr 1fr; } .grid.g-hub { grid-template-columns: 1.2fr 1fr; } }
 @media (min-width: 760px) and (max-width: 1179px) { .grid.g-hub { grid-template-columns: 1fr 1fr; } .grid.g-hub .hub-mid { grid-column: 1 / -1; order: -1; } }
 @media (min-width: 1180px) { .grid.g-hub { grid-template-columns: 300px minmax(0, 1fr) 330px; } }
+/* Celular: o jogo do dia vem primeiro; tecnico depois; tabela e noticias; campanha e temporada por ultimo. */
+@media (max-width: 759px) {
+  .grid.g-hub .hub-mid { order: -1; }
+  .grid.g-hub .hub-left { display: contents; }
+  .grid.g-hub .hub-right { order: 1; }
+  .grid.g-hub .hub-left-tail { order: 2; }
+}
 .stack { display: grid; gap: 16px; min-width: 0; }
 .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
@@ -219,6 +226,8 @@ table.tbl tr.g4 td.pos { color: var(--ima); }
 table.tbl tr.z4 td.pos { color: var(--cartao); }
 table.tbl .cl { display: flex; align-items: center; gap: 8px; }
 table.tbl .pts { font-family: var(--f-display); font-weight: 900; font-size: 19px; }
+/* Numeros da tabela na mesma familia dos pontos: a fonte de texto tem zero cortado e destoava do P. */
+table.tbl td:not(:nth-child(2)):not(.pos):not(.pts) { font-family: var(--f-display); font-weight: 700; font-size: 17px; }
 .form { display: inline-flex; gap: 3px; }
 .form i { width: 8px; height: 8px; border-radius: 50%; display: block; background: var(--linha); }
 .form i.V { background: var(--verde); } .form i.E { background: var(--tinta2); } .form i.D { background: var(--cartao); }
@@ -876,6 +885,12 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 .sd-r:first-of-type { border-top: 0; }
 .sd-r .sg { font-weight: 800; font-size: 15px; white-space: nowrap; }
 .sd-r .sg.p { color: var(--verde); } .sd-r .sg.n { color: var(--cartao); }
+
+/* Mercado: resumo de dinheiro numa faixa; quebra sozinho no celular. */
+.mkt-resumo { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.mkt-resumo .lnk { margin-left: auto; color: var(--ima); font: 700 13px var(--f-texto); background: none; border: 0; cursor: pointer; padding: 6px 0; }
+/* Filtros que rolam de lado: um degradê na borda direita mostra que tem mais. */
+.chips.rola { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
 
 </style>
 <div id="app"></div>
@@ -1965,7 +1980,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   // janelas: do início até a 3ª rodada e da 16ª à 21ª rodada do Brasileirão (datas base 0)
   const WINDOWS = [[0, C.ligaWeek(2)], [C.ligaWeek(15), C.ligaWeek(20)]];
   const isMid = w => !!(C.CAL[w] && C.CAL[w].mid);
-  const LEVELS = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
+  // Curva ~3x mais longa: uma temporada inteira leva ao nível 5; as regalias se espalham por três temporadas.
+  const LEVELS = [0, 300, 900, 1800, 3000, 4500, 6300, 8400, 10800, 13500, 16500];
   const LEVEL_TITLES = ['Estagiário', 'Auxiliar', 'Interino', 'Efetivado', 'Professor', 'Estrategista', 'Comandante', 'Mestre', 'Lenda', 'Lenda', 'Lenda'];
   // As formacoes nascem todas liberadas: travar tatica so punia quem esta comecando.
   // O nivel passou a dar coisas que somam ao que o tecnico ja tem.
@@ -2097,8 +2113,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   // metas por série (rank = posição de força na série; na Série D, dentro do grupo de 6)
   function targetFor(rank, div = 'A') {
     if (div === 'A') {
+      // Meta pela posição que o elenco vale: o 3º e o 4º elenco do país não podem ter a meta do 6º.
       if (rank <= 2) return { pos: 3, label: 'Brigar pelo título e terminar no pódio', role: 'Favorito', meta: 'pódio', press: 'alta' };
-      if (rank <= 4) return { pos: 6, label: 'Brigar pelo título e terminar no G-6', role: 'Favorito', meta: 'G-6', press: 'alta' };
+      if (rank <= 4) return { pos: 4, label: 'Brigar pelo título e terminar no G-4', role: 'Favorito', meta: 'G-4', press: 'alta' };
+      if (rank <= 6) return { pos: 6, label: 'Vaga direta na Libertadores (G-6)', role: 'Briga por vaga', meta: 'G-6', press: 'alta' };
       if (rank <= 8) return { pos: 10, label: 'Terminar entre os 10 primeiros', role: 'Briga por vaga', meta: 'top 10', press: 'média' };
       if (rank <= 14) return { pos: 14, label: 'Terminar entre os 14 primeiros', role: 'Meio de tabela', meta: 'top 14', press: 'média' };
       return { pos: 16, label: 'Fugir do Z-4', role: 'Azarão', meta: 'fugir do Z-4', press: 'baixa' };
@@ -2217,7 +2235,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const me = st.coach.club, d = st.clubs[me].div; let rank;
     if (d === 'D') { const key = C.leagueKey(st.comp, me); rank = Object.keys(st.comp.tables[key]).sort((a, b) => strength(st, b) - strength(st, a)).indexOf(me) + 1; }
     else rank = strengthRanks(st, d).indexOf(me) + 1;
-    st.board.target = { ...targetFor(rank, d), div: d }; st.board.rankStrength = rank; st.board.low = 0; st.board.alerta = null; st.board.ultimato = null;
+    const base = { ...targetFor(rank, d), div: d };
+    // A régua sobe com o que o técnico já entregou na mesma série: quem ficou bem acima da meta ou ganhou título
+    // não recebe a mesma meta de novo. Nunca acima do 1º, nunca mais frouxa que a do elenco.
+    const h = (st.history || [])[st.history.length - 1];
+    if (h && h.div === d && d !== 'D' && h.pos && (h.pos < base.pos || (h.cont && h.cont.champion))) {
+      const alvo = Math.max(1, Math.min(base.pos, h.pos + 2));
+      if (alvo < base.pos) { base.pos = alvo; base.label = alvo === 1 ? 'Defender o título' : `Repetir a campanha: terminar entre os ${alvo}`; base.meta = `top ${alvo}`; base.press = 'alta'; base.subiu = true; }
+      else if (h.cont && h.cont.champion) { base.label += ` e voltar a brigar na ${h.cont.cup}`; base.subiu = true; }
+    }
+    st.board.target = base; st.board.rankStrength = rank; st.board.low = 0; st.board.alerta = null; st.board.ultimato = null;
   }
 
   function pushNews(st, type, txt) { st.news.unshift({ y: st.year, r: st.round + 1, type, txt }); if (st.news.length > 80) st.news.length = 80; }
@@ -2592,7 +2619,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       Object.entries(ures.ratings).forEach(([pid, r]) => {
         const p = st.players[pid]; if (!p || p.club !== me) return;
         if (p.age <= 23 && p.ovr < p.pot) {
-          let ch = Math.max(0.03, Math.min(0.38, 0.12 + 0.09 * (r - 6.5))); if (st.coach.persona === 'revelador') ch *= 1.5; ch *= cbEvo;
+          // Antes um titular de 20 anos subia +8 num ano. Agora: cerca de +2 a +4 nos jogos, mais a virada do ano.
+          let ch = Math.max(0.012, Math.min(0.09, 0.04 + 0.035 * (r - 6.5))); if (st.coach.persona === 'revelador') ch *= 1.5; ch *= cbEvo;
           if (rngEvo() < ch) { p.ovr++; bumpAt(p, 1); report.evolutions.push({ id: p.id, n: p.n, from: p.ovr - 1, to: p.ovr }); if (p.age <= 21 && p.ovr >= 75) ach('talent'); }
         } else if (p.age >= 31 && r < 6.0 && rngEvo() < 0.06) { p.ovr--; bumpAt(p, -1); report.evolutions.push({ id: p.id, n: p.n, from: p.ovr + 1, to: p.ovr }); }
         p.wage = Math.max(p.wage, E.wageFor(p.ovr) * 0.8 | 0);
@@ -2656,7 +2684,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (fin && fin.w && !st.cupFinalPaid && (fin.a === me || fin.b === me)) { st.cupFinalPaid = true; report.cupQuota = (report.cupQuota || 0) + payCup(st, 7, fin.w === me); }
     if (!mid) marketTick(st, report);
     if (userMatch) {
-      st.coach.xp += xp; report.xp = xp; st.coach.level = levelFromXp(st.coach.xp);
+      st.coach.xp += xp; report.xp = xp; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp)); // quem já tinha subido na curva antiga não perde nível
       const oppName = st.clubs[fx.opp].name; const myName = st.clubs[me].name;
       pushNews(st, 'result', `${fx.isHome ? myName + ' ' + gf + ' x ' + ga + ' ' + oppName : oppName + ' ' + ga + ' x ' + gf + ' ' + myName} (${fx.label})`);
       if (report.tie) {
@@ -2749,7 +2777,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   function wageRoom(st) { const c = st.clubs[st.coach.club]; return c.wageCap - wageBill(st, st.coach.club); }
 
-  function unlockAch(st, k) { if (!st.achievements[k]) { st.achievements[k] = `${st.year}·S${st.round + 1}`; st.coach.xp += 50; st.coach.level = levelFromXp(st.coach.xp); st._newAch = (st._newAch || []).concat(k); } }
+  function unlockAch(st, k) { if (!st.achievements[k]) { st.achievements[k] = `${st.year}·S${st.round + 1}`; st.coach.xp += 50; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp)); st._newAch = (st._newAch || []).concat(k); } }
 
   // ---------- mercado: preço pedido, disposição do jogador, propostas, empréstimos e mercado da IA ----------
   const DIV_PREST = { A: 60, B: 40, C: 25, D: 12 };
@@ -2995,6 +3023,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   function marketTick(st, report) {
     const rng = rngFor(st, 'market', st.round); const me = st.coach.club;
+    // Proposta que vence sem resposta: quem queria ir fica insatisfeito; quem estava anunciado sai da lista.
+    (st.market.offers || []).forEach(o => {
+      const p = st.players[o.pid]; if (o.expires > st.round || !p || p.club !== me) return;
+      const buyer = st.clubs[o.club] ? st.clubs[o.club].name : 'o clube';
+      if (o.wants) { p.unhappy = Math.max(p.unhappy || 0, 8); pushNews(st, 'club', `A proposta do ${buyer} por ${p.n} venceu sem resposta. Ele queria ir e fica insatisfeito.`); }
+      else if (p.listed) { p.listed = false; pushNews(st, 'club', `A proposta do ${buyer} por ${p.n} venceu sem resposta. O mercado esfria e ele sai da lista de venda.`); }
+    });
     st.market.offers = (st.market.offers || []).filter(o => o.expires > st.round && st.players[o.pid] && st.players[o.pid].club === me);
     if (!windowOpen(st.round + 1) && !windowOpen(st.round)) return;
     const myP = prestige(st, me); const xi = new Set(st.lineup.slots || []);
@@ -3215,7 +3250,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (eff.conf) st.board.conf = Math.max(0, Math.min(100, st.board.conf + eff.conf));
     if (eff.moral) st.morale = Math.max(20, Math.min(92, st.morale + eff.moral));
     if (eff.hype) { const inf = infra(st); inf.hype = Math.max(0.8, Math.min(2.2, inf.hype + eff.hype)); }
-    if (eff.xp) { st.coach.xp += eff.xp; st.coach.level = levelFromXp(st.coach.xp); }
+    if (eff.xp) { st.coach.xp += eff.xp; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp)); }
   }
   function effTxt(eff) {
     if (!eff) return '';
@@ -3376,6 +3411,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const pool = strengthRanks(st, up).filter(id => id !== me).slice(-6);
     return pool.filter(id => strength(st, id) > strength(st, me)).slice(0, 2);
   }
+  // Ignorar tem preço: o que acontece quando ninguém responde. O mesmo texto aparece no cartão antes de vencer.
+  const SILENCIO = {
+    aumento: 'Sem resposta, ele fica insatisfeito, rende menos por um tempo e pode pedir para sair. Moral −2.',
+    balada: 'Sem resposta, o grupo entende que há privilégio. Moral −2.',
+    joia: 'Sem resposta, a proposta vence e o clube desiste.',
+    patrocinador: 'Sem resposta, a marca entende como recusa.',
+    torcida: 'Sem resposta, o protesto cresce. Procura na loja −10%.',
+    treino: 'Sem resposta, ele joga no sacrifício: 30% de chance de virar lesão de 4 semanas.',
+    veterano: 'Sem resposta, ele fica insatisfeito. Moral −1.',
+    sondagem: 'Sem resposta, o boato chega à diretoria. Confiança −2.',
+    palestra: 'Sem resposta, o convite vai para outro técnico.',
+  };
+  function silencioEvento(st, ev) {
+    const p = ev.pid ? st.players[ev.pid] : null; const rng = rngFor(st, 'silencio', st.round, ev.k);
+    let txt = SILENCIO[ev.k] || 'Ficou sem resposta.';
+    if (ev.k === 'aumento' && p) { st.morale = Math.max(20, st.morale - 2); p.unhappy = Math.max(p.unhappy || 0, 6); if (rng() < 0.35) { p.listed = true; txt = `${p.n} ficou sem resposta, está insatisfeito e pediu para sair: foi colocado à venda.`; } else txt = `${p.n} ficou sem resposta e está insatisfeito. Moral −2.`; }
+    else if (ev.k === 'balada') st.morale = Math.max(20, st.morale - 2);
+    else if (ev.k === 'torcida') { const inf = infra(st); inf.hype = Math.max(0.8, (inf.hype || 1) - 0.1); }
+    else if (ev.k === 'treino' && p && rng() < 0.3) p.injLater = 4;
+    else if (ev.k === 'veterano' && p) { st.morale = Math.max(20, st.morale - 1); p.unhappy = Math.max(p.unhappy || 0, 4); }
+    else if (ev.k === 'sondagem') st.board.conf = Math.max(0, st.board.conf - 2);
+    pushNews(st, 'club', `${ev.title}: ${txt.replace(/^Sem resposta, /, 'sem resposta, ')}`);
+  }
   function answerEvent(st, i) {
     const L = life(st); const ev = L.event; if (!ev) return null; const o = ev.opts[i]; if (!o) return null;
     const p = ev.pid ? st.players[ev.pid] : null; const me = st.coach.club; const rng = rngFor(st, 'evans', st.round, ev.k);
@@ -3419,7 +3477,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (st.round === WINDOWS[0][1] + 1 || st.round === WINDOWS[1][1] + 1) { const r = checkPromises(st, { windowEnd: true }); if (r.length) report.promises = (report.promises || []).concat(r); }
     // coletiva e evento ignorados expiram
     if (L.presser && L.presser.week < st.round) { L.presser = null; }
-    if (L.event && L.event.week < st.round) { const ev = L.event; L.event = null; pushNews(st, 'club', `${ev.title}: ficou sem resposta e nada mudou.`); }
+    if (L.event && L.event.week < st.round) { const ev = L.event; L.event = null; silencioEvento(st, ev); }
     if (st.round < WEEKS && !st.fired && !mid) {
       if (!L.presser) L.presser = genPresser(st);
       if (!L.event) L.event = genEvent(st);
@@ -3669,7 +3727,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         money(st, 'tv', c.tv, 'Cota de TV de dezembro');
         money(st, 'wage', -wb, 'Folha salarial de dezembro');
         money(st, 'wage', -wb, 'Décimo terceiro salário');
-        dez = { tv: c.tv, wage: -2 * wb };
+        dez = { tv: c.tv, wage: -2 * wb, sponsor: 0 };
+        // O patrocínio também paga dezembro: 12 parcelas por temporada, como diz o contrato.
+        const sp = st.sponsor;
+        if (sp) {
+          money(st, 'sponsor', sp.per, `Patrocínio ${sp.brand.name} (dezembro)`); sp.earned += sp.per; dez.sponsor = sp.per; sp.left--;
+          if (sp.left <= 0) { pushNews(st, 'club', `Fim do contrato com ${withB(sp.brand)}. Novas propostas de patrocínio na mesa.`); st.sponsor = null; st.sponsorOffers = sponsorOffers(st); }
+        }
       } else c.cash += c.tv - 2 * wb;
     });
     const tvRef = myc.tvFull || myc.tv;
@@ -3697,7 +3761,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (sulChamp) unlockAch(st, 'sula');
     if (promo === 'up') unlockAch(st, 'acesso');
     if (estWon) unlockAch(st, 'estadual');
-    st.coach.xp += xp; st.coach.level = levelFromXp(st.coach.xp);
+    st.coach.xp += xp; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp));
     st.board.conf = Math.max(20, Math.min(95, st.board.conf + (met ? 15 : -15) + (promo === 'up' ? 10 : promo === 'down' ? -10 : 0) + (libChamp ? 12 : sulChamp ? 6 : 0)));
     if (met) myc.wageCap = Math.round(myc.wageCap * 1.08 / 1000) * 1000;
     const pressure = !met && infra(st).pressure ? infra(st).pressure : 0; if (pressure) st.board.conf = Math.max(0, st.board.conf - pressure);
@@ -3742,7 +3806,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (!p.club) return;
       p.age++;
       let d = 0;
-      if (p.age <= 20) d = rng.int(1, 4); else if (p.age <= 23) d = rng.int(0, 2); else if (p.age <= 28) d = rng.int(-1, 1); else if (p.age <= 31) d = rng.int(-2, 0); else d = rng.int(-3, -1);
+      if (p.age <= 20) d = rng.int(0, 2); else if (p.age <= 23) d = rng.int(0, 1); else if (p.age <= 28) d = rng.int(-1, 1); else if (p.age <= 31) d = rng.int(-2, 0); else d = rng.int(-3, -1);
       const nv = Math.max(45, Math.min(p.age <= 23 ? Math.max(p.pot, p.ovr) : 95, p.ovr + d));
       bumpAt(p, nv - p.ovr);
       p.ovr = nv;
@@ -3773,7 +3837,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   function fireOffers(st) {
     const me = st.coach.club, d = st.clubs[me].div; const order = ['A', 'B', 'C', 'D'];
     const same = strengthRanks(st, d).filter(id => id !== me); const myIdx = strengthRanks(st, d).indexOf(me);
-    const weaker = same.slice(Math.max(0, myIdx)).slice(0, 2);
+    // Demitido cai de patamar: as propostas vêm de clubes ao menos 4 degraus abaixo na força da série
+    // (antes um índice errado trazia os clubes logo acima, e o técnico demitido do 1º ia para o 2º).
+    const abaixo = same.slice(myIdx + 4);
+    const weaker = (abaixo.length >= 2 ? abaixo : same.slice(-2)).slice(0, 2);
     const low = order[Math.min(3, order.indexOf(d) + 1)];
     const below = low !== d ? strengthRanks(st, low).slice(0, 1) : same.slice(-1);
     return weaker.concat(below).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
@@ -3786,7 +3853,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { SILENCIO, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4217,9 +4284,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const naTela = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     return !naTela;
   }
-  function avisoTelaInicio() {
+  // Topo da Central so na primeira sessao depois do 1o jogo; depois desce para o fim da Central e continua la ate "Ja entendi".
+  function avisoTelaInicio(posicao) {
     if (!riscoApagar() || S.avisoTela || (S.meusJogos || 0) < 1) return '';
-    return `<div class="notice warn" id="aviso-tela"><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
+    if (!U._avisoContado) { U._avisoContado = true; S.avisoAberturas = (S.avisoAberturas || 0) + 1; }
+    const noTopo = (S.avisoAberturas || 1) <= 1;
+    if ((posicao === 'topo') !== noTopo) return '';
+    return `<div class="notice warn" id="aviso-tela"${noTopo ? '' : ' style="margin-top:16px"'}><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="comoSalvar">Como faço</button><button class="btn ghost" data-act="avisoOk">Já entendi</button></div></div>`;
   }
 
@@ -4648,8 +4719,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   function eventCard() {
     const ev = S.life && S.life.event; if (!ev || ev.week !== S.round) return '';
-    return `<section class="card press" id="evento"><div class="head"><h2><span class="inf-ic gold">${IC_BOLT}</span>${esc(ev.title)}${hint('Acontecimento da semana. Cada escolha mostra o efeito antes. Se não decidir até o fim da semana, nada muda.')}</h2></div>
+    return `<section class="card press" id="evento"><div class="head"><h2><span class="inf-ic gold">${IC_BOLT}</span>${esc(ev.title)}${hint('Acontecimento da data. Cada escolha mostra o efeito antes. Vale só até a próxima data.')}</h2></div>
       <p class="small" style="margin:0 0 10px">${esc(ev.txt)}</p>
+      ${G.SILENCIO[ev.k] ? `<p class="tiny" style="margin:-4px 0 10px;color:var(--ambar)">${esc(G.SILENCIO[ev.k])}</p>` : ''}
       <div class="stack" style="gap:8px">${ev.opts.map((o, i) => `<button class="opt" data-act="evento" data-i="${i}"><b>${esc(o.l)}</b><span class="small muted">${esc(o.effTxt)}</span></button>`).join('')}</div></section>`;
   }
   function promiseLine(pr) {
@@ -4678,7 +4750,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const c = club(me()); const cash = c.cash; const conf = Math.round(S.board.conf); const mor = Math.round(S.morale);
     const pers = E.PERSONAS[S.coach.persona] || { label: '' };
     const lv = S.coach.level, xp = S.coach.xp; const cur = G.LEVELS[lv - 1] || 0, nxt = G.LEVELS[lv] || cur + 1000;
-    const pctXp = Math.min(100, (xp - cur) / (nxt - cur) * 100);
+    const pctXp = Math.max(0, Math.min(100, (xp - cur) / (nxt - cur) * 100));
     const lic = (G.LIC[S.coach.lic || 'B'] || { name: '' }).name;
     const cargo = cargoRotulo(conf);
     return `<section class="card coachcard">
@@ -4742,11 +4814,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   function vCentral() {
     if (S.fired) return vFired();
-    const avTela = avisoTelaInicio();
+    const avTela = avisoTelaInicio('topo');
     // Antes de entrar em campo, a primeira decisão é o patrocinador. Enquanto
     // estiver pendente, a Central mostra só essa escolha, sem o campo e sem o
     // botão Jogar. Depois de escolher, a Central abre normal.
-    if (G.sponsorPending(S)) return `${avTela}<div class="onb stack" style="max-width:1000px;gap:16px">
+    if (G.sponsorPending(S) && !S.seasonOver) return `${avTela}<div class="onb stack" style="max-width:1000px;gap:16px">
       <div class="row">${badge(me(), 'lg')}<div><div class="eyebrow">${esc(club(me()).name)} · ${DIVN[club(me()).div]}</div><h1 style="font-size:clamp(26px,5vw,40px);line-height:1">Escolha seu patrocinador</h1></div></div>
       <p class="small muted" style="margin:0">É a primeira decisão, antes de entrar em campo. A marca fica na camisa e paga todo mês. Assim que você escolher, o jogo abre com o próximo jogo e o botão de jogar.</p>
       ${sponsorCard()}
@@ -4805,7 +4877,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
     }
     // ESQUERDA: o técnico e o clube
-    const left = coachCard() + promisesCard() + campanhaCard() + temporadaCard();
+    const left = coachCard() + promisesCard() + `<div class="stack hub-left-tail">${campanhaCard() + temporadaCard()}</div>`;
     // CENTRO: o jogo (c1) e o mercado como aviso
     const w = G.windowInfo(S.round);
     const offers = S.market.offers.length;
@@ -4821,12 +4893,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       <div class="stack hub-left">${left}</div>
       <div class="stack hub-mid">${mid}</div>
       <div class="stack hub-right">${right}</div>
-    </div>`;
+    </div>${avisoTelaInicio('fim')}`;
   }
 
   function levelCard() {
     const lv = S.coach.level, xp = S.coach.xp; const cur = G.LEVELS[lv - 1] || 0, nxt = G.LEVELS[lv] || cur + 1000;
-    const pct = Math.min(100, (xp - cur) / (nxt - cur) * 100);
+    const pct = Math.max(0, Math.min(100, (xp - cur) / (nxt - cur) * 100));
     const nextUnl = Object.entries(G.UNLOCKS).find(([l]) => +l > lv);
     return `<section class="card"><div class="lvl"><button class="av-lvl" data-act="editAvatar" aria-label="Editar visual do técnico" ${tipA('Editar o visual do técnico. O número é o seu nível.')}>${avatarSVG(S.coach.avatar, me(), 56)}<span class="n-badge">${lv}</span></button><div style="flex:1;min-width:0"><div class="row between"><b>${G.LEVEL_TITLES[lv - 1]}${hint(XP_TIP)}</b><span class="small muted num">${xp - cur} / ${nxt - cur} XP</span></div><div class="xpbar" style="margin-top:6px"><i style="width:${pct}%"></i></div>
       <div class="tiny muted" style="margin-top:6px">${nextUnl ? `Nível ${nextUnl[0]} libera: ${nextUnl[1].join(', ')}` : 'Todas as formações liberadas'}</div></div></div></section>`;
@@ -4859,7 +4931,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       <div><div class="eyebrow">Campeões de ${h.year}</div><div class="champs">${[['Série A', h.champs.A], ['Série B', h.champs.B], ['Série C', h.champs.C], ['Série D', h.champs.D], ['Copa do Brasil', h.champs.CDB]].concat(h.champs.LIB ? [['Libertadores', h.champs.LIB], ['Sul-Americana', h.champs.SUL]] : []).map(([l, id]) => `<div><span class="muted">${l}</span>${champ(id)}</div>`).join('')}</div></div>
       <div><div class="eyebrow">Artilheiros da ${esc(h.league)}</div><ol class="small" style="margin:6px 0 0;padding-left:20px">${h.scorers.map(s => `<li>${esc(s.n)} (${esc(club(s.club).name)}): ${s.g} gols</li>`).join('')}</ol></div>
       <div class="small">Premiação: <b>${fmt(h.prize + (h.cupPrize || 0) + (h.contPrize || 0))}</b>${h.titleBonus ? ` · Bônus de título do patrocinador: <b>${fmt(h.titleBonus)}</b>` : ''} · XP da temporada: <b>+${h.xp}</b></div>
-      ${h.dezembro ? `<div class="small muted">Dezembro sem jogo: entrou <b class="pos-c">${fmt(h.dezembro.tv)}</b> de TV e saíram <b class="neg-c">${fmt(Math.abs(h.dezembro.wage))}</b> de folha mais décimo terceiro.</div>` : ''}
+      ${h.dezembro ? `<div class="small muted">Dezembro sem jogo: entrou <b class="pos-c">${fmt(h.dezembro.tv)}</b> de TV${h.dezembro.sponsor ? ` e <b class="pos-c">${fmt(h.dezembro.sponsor)}</b> de patrocínio` : ''}, e saíram <b class="neg-c">${fmt(Math.abs(h.dezembro.wage))}</b> de folha mais décimo terceiro.</div>` : ''}
       ${G.sponsorPending(S) ? '<div class="notice info small">O contrato de patrocínio terminou. As novas propostas aparecem na Central quando a temporada começar.</div>' : ''}
       <div class="row between" style="gap:8px;flex-wrap:wrap"><span class="small muted">Mostra sua temporada pra alguém.</span><button class="btn" data-act="indicar" data-k="temporada">Mandar pro amigo</button></div>
       <button class="btn primary big block" data-act="nextSeason" ${tipA('Aplica acessos e rebaixamentos, envelhece o elenco e começa um novo ano com estaduais, Copa do Brasil e Brasileirão.')}>Começar temporada ${h.year + 1}${nextDiv !== h.div ? ' na ' + DIVN[nextDiv] : ''}</button>
@@ -4871,11 +4943,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   const SECTOR = { 'Banco': 'ima', 'Banco digital': 'ima', 'Pagamentos': 'ima', 'Bebidas': 'cartao', 'Alimentos': 'ouro', 'Tecnologia': 'verde', 'Telefonia': 'verde', 'Varejo': 'ouro', 'Moda': 'cartao', 'Beleza': 'cartao', 'Limpeza': 'verde', 'Energia': 'ouro', 'Combustível': 'ouro', 'Aviação': 'ima', 'Saúde': 'verde', 'Aluguel de carros': 'verde', 'Automóveis': 'ima', 'Delivery': 'cartao' };
   function brandMark(b, sm) { return `<span class="brandmark ${sm ? 'sm' : ''}" style="--bs:var(--${SECTOR[b.cat] || 'ima'})"><b>${esc(b.name)}</b>${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`; }
   function seasonsLbl(r) { const s = Math.round(r / 12); return s >= 1 ? `${s} ${plural(s, 'temporada', 'temporadas')}` : `${r} ${plural(r, 'mês', 'meses')}`; }
+  // Mes e ano da ultima parcela: o contrato paga 12 parcelas por temporada, de janeiro a dezembro.
+  function fimContrato(meses) { const i0 = S.seasonOver ? 12 : T.monthOf(S.year, S.round); const i = i0 + meses - 1; return `${T.MES[i % 12]} de ${S.year + Math.floor(i / 12)}`; }
   function sponsorCard() {
+    const exV = 15;
     const offers = S.sponsorOffers || []; const renew = (S.history || []).length > 0 || S.round > 0;
     const perf = G.sponsorPerf(S); const pp = Math.round((perf - 1) * 100);
     return `<section class="card spons" id="spons"><div class="head"><h2>Propostas de patrocínio${hint(SPONS_TIP)}</h2><span class="tag gold">Decisão pendente</span></div>
-      <p class="small" style="margin:0 0 4px">${renew ? 'O contrato anterior acabou. ' : ''}Três marcas querem estampar a camisa do ${esc(club(me()).name)}. Escolha uma para começar a jogar.</p>
+      <p class="small" style="margin:0 0 4px">${renew ? 'O contrato anterior acabou. ' : ''}Três marcas querem estampar a camisa do ${esc(club(me()).name)}. Escolha uma para começar a jogar. A escolha vale até o fim do contrato: não dá para trocar no meio.</p>
       ${renew && pp ? `<p class="tiny muted" style="margin:0 0 4px">A campanha ${pp > 0 ? 'valorizou' : 'desvalorizou'} as propostas em ${Math.abs(pp)}%.</p>` : ''}
       <div class="offers">${offers.map((o, i) => `<article class="offer" style="--bs:var(--${SECTOR[o.brand.cat] || 'ima'})">
         ${brandMark(o.brand)}
@@ -4887,9 +4962,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           ${o.winBonus ? `<span>Por vitória</span><b class="num pos-c">+${fmt(o.winBonus)}</b>` : ''}
           ${o.titleBonus ? `<span>Se for campeão</span><b class="num pos-c">+${fmt(o.titleBonus)}</b>` : ''}
           <span class="tot">Garantido em ${seasonsLbl(o.rounds)}${hint('Valor por mês vezes a duração, mais as luvas. Bônus por vitória e por título vêm por cima e não estão somados.')}</span><b class="tot num">${fmt(o.total + (o.signing || 0))}</b>
+          <span>Média garantida por temporada</span><b class="num">${fmt(Math.round((o.total + (o.signing || 0)) / (o.rounds / 12)))}</b>
+          <span>Vale até</span><b>${fimContrato(o.rounds)}</b>
         </div>
+        ${o.winBonus ? `<p class="tiny muted" style="margin:6px 0 0">Conta de exemplo: ${exV} vitórias no ano somam mais ${fmt(o.winBonus * exV)} por temporada.</p>` : ''}
+        ${o.titleBonus ? `<p class="tiny muted" style="margin:6px 0 0">O bônus de título paga uma vez por temporada em que você ganhar a sua série, a Copa do Brasil ou um torneio da Conmebol.</p>` : ''}
+        ${o.kind === 'alto' ? '<p class="tiny muted" style="margin:6px 0 0">Na renovação, o valor sobe ou desce até 15% conforme a campanha contra o esperado pelo elenco.</p>' : ''}
         <p class="tiny muted offer-txt">${esc(o.pitch)}</p>
-        <button class="btn primary block" data-act="signSponsor" data-i="${i}">Assinar</button>
+        ${U.spConf === i
+          ? `<div class="stack" style="gap:6px"><p class="small" style="margin:0"><b>Não dá para trocar depois.</b> ${esc(o.brand.name)} fica na camisa até ${fimContrato(o.rounds)}.</p><button class="btn primary block" data-act="signSponsor" data-i="${i}">Confirmar com ${esc(o.brand.name)}</button><button class="btn ghost block" data-act="spConfNao">Voltar e comparar</button></div>`
+          : `<button class="btn primary block" data-act="spConf" data-i="${i}">Escolher ${esc(o.brand.name)}</button>`}
       </article>`).join('')}</div>
       <p class="tiny muted" style="margin:10px 0 0">A cota de TV continua entrando todo mês; o patrocínio vem por cima. Empresas citadas só pelo nome, sem logo e sem vínculo real com o jogo.</p></section>`;
   }
@@ -5250,10 +5332,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const tabs = [['buy', 'Comprar'], ['sell', `Vender${nOff ? ' · ' + nOff : ''}`], ['loans', `<span class="wide-only">Empréstimos</span><span class="narrow-only">Emprést.</span>${myLoans.length ? ' · ' + myLoans.length : ''}`], ['feed', '<span class="wide-only">Movimentações</span><span class="narrow-only">Geral</span>']].concat(a ? [['auction', 'Leilão']] : []);
     if (!tabs.some(x => x[0] === m.tab)) m.tab = 'buy';
     const head = `<section class="card stack" style="gap:12px"><div class="head" style="margin:0"><h2>Mercado${hint(janelaTip() + ' O caixa paga a transferência e o salário precisa caber no teto da folha.')}</h2><span class="tag ${w.open ? 'good' : ''}">${(() => { const W = G.WINDOWS; const cur = W.find(([a, b]) => S.round >= a && S.round <= b); const nxt = W.find(([a]) => S.round < a); return cur ? `Janela aberta até ${T.dateLabel(S.year, cur[1], true)}` : nxt ? `Janela fechada · abre ${T.dateLabel(S.year, nxt[0], true)}` : `Janela fechada até ${S.year + 1}`; })()}</span></div>
-      <div class="fin small"><span>Caixa</span><b class="num">${fmt(club(me()).cash)}</b><span>Espaço na folha${hint(FOLHA_TIP)}</span><b class="num ${G.wageRoom(S) < 0 ? 'neg-c' : ''}">${fmt(G.wageRoom(S))} por mês</b><span>Elenco${hint('Limite de 42 jogadores, contando quem veio emprestado. Mínimo de 18.')}</span><b>${myPlayers().length} de 42</b></div>
-      ${(() => { const vi = G.verbaInfo(S); const folgado = club(me()).cash > 6 * G.wageBill(S, me()); const livre = Math.max(0, club(me()).cash - 3 * G.wageBill(S, me()));
-        return `<div class="row between" style="gap:8px"><span class="small muted">${folgado ? `Dá para gastar até ${fmt(livre)} e ainda guardar 3 folhas.` : vi.used ? 'Verba já pedida nesta janela.' : vi.open ? `Caixa cobre ${dec(club(me()).cash / Math.max(1, G.wageBill(S, me())))} folhas. Precisa de mais? Peça à diretoria.` : 'Verba extra só com a janela aberta.'}</span><button class="btn" data-act="verba" ${tipA('Pede dinheiro extra para reforços. Uma vez por janela; a chance depende da confiança.')}>Pedir verba</button></div>`; })()}
-      <div class="seg wide" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="mktTab" data-v="${k}" aria-pressed="${m.tab === k}">${l}</button>`).join('')}</div></section>`;
+      <div class="seg wide" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-act="mktTab" data-v="${k}" aria-pressed="${m.tab === k}">${l}</button>`).join('')}</div>      ${(() => {
+        // Caixa, folha, elenco e verba numa faixa so: a lista de jogadores sobe para a primeira tela do celular.
+        const vi = G.verbaInfo(S); const wb = G.wageBill(S, me()); const cx = club(me()).cash;
+        const folgado = cx > 6 * wb; const livre = Math.max(0, cx - 3 * wb);
+        const dica = folgado ? `Dá para gastar até ${fmt(livre)} e ainda guardar 3 folhas.` : vi.used ? 'Verba já pedida nesta janela.' : vi.open ? `Caixa cobre ${dec(cx / Math.max(1, wb))} folhas. Precisa de mais? Peça à diretoria.` : 'Verba extra só com a janela aberta.';
+        return `<div class="mkt-resumo small"><span>Caixa <b class="num">${fmt(cx)}</b></span><span>Folha livre${hint(FOLHA_TIP)} <b class="num ${G.wageRoom(S) < 0 ? 'neg-c' : ''}">${fmt(G.wageRoom(S))}/mês</b></span><span>Elenco <b>${myPlayers().length}/42</b></span><button class="lnk" data-act="verba" ${tipA(dica + ' Uma vez por janela; a chance depende da confiança.')}>Pedir verba</button></div>`;
+      })()}</section>`;
     let body = '';
     if (m.tab === 'buy') {
       const pos = ['', 'GK', 'RB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'ST', 'LW'];
@@ -5278,7 +5363,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const line = loan ? `${esc(b.name)} pede emprestado · paga ${Math.round(o.share * 100)}% do salário${o.obligation ? ` · compra obrigatória de <b class="gold-c">${fmt(o.buyFee)}</b>` : ' · volta no fim da temporada'}` : `${esc(b.name)} oferece <b class="gold-c">${fmt(o.fee)}</b>`;
         return `<div class="pcard"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${line} · ${wk <= 1 ? 'vale só para a próxima data' : `vale até ${dataEm(wk - 1)}`}</span></div><div class="pc-act"><button class="btn primary" data-act="offerAccept" data-id="${o.id}" ${w.open ? '' : 'disabled'}>Aceitar</button><button class="btn" data-act="offerRefuse" data-id="${o.id}">Recusar</button></div></div>
           ${!loan ? `<details class="more"><summary>${Math.round(o.fee / o.value * 100)}% do valor de mercado (${fmt(o.value)}) · ver motivos e pedir mais</summary><div class="rchips">${reasonChips(o.reasons || [])}</div><div class="row" style="gap:4px;margin-top:8px"><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="-1" aria-label="Pedir menos">−</button><button class="btn" data-act="offerCounter2" data-id="${o.id}" data-ask="${ask}" ${w.open ? '' : 'disabled'} ${tipA('O comprador tem um teto que você não vê: até ele, fecha; acima, ele melhora uma vez ou desiste.')}>Pedir ${fmt(ask)}</button><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="1" aria-label="Pedir mais">+</button></div></details>` : ''}
-          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar deixa ele insatisfeito até ${dataFds(8)}.</p>` : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% por 4 semanas.</p>` : ''}</div>`;
+          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar ou deixar vencer deixa ele insatisfeito até ${dataFds(8)}.</p>` : p.listed && !loan ? '<p class="tiny muted" style="margin:6px 0 0">Se vencer sem resposta, ele sai da lista de venda.</p>' : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% por 4 semanas.</p>` : ''}</div>`;
       }).join('');
       const mine = myPlayers().filter(p => !p.loan || p.loan.owner === me());
       const xi = new Set(S.lineup.slots || []); const canSell = Math.max(0, myPlayers().length - 18);
@@ -5601,18 +5686,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const lojaMes = Math.round((inf.salesWk || 0) * 58 / 12 / 1000) * 1000;
     const maintMes = Math.round(G.infraMaint(inf) * 58 / 12 / 1000) * 1000;
     const spPer = sp ? sp.per : 0;
-    const entra = (c.tv || 0) + spPer + lojaMes;
+    // Bilheteria entra na conta: média dos últimos jogos em casa vezes os jogos em casa até o fim do mês.
+    const gates = S.finance.filter(f => f.type === 'gate' && (f.y || S.year) === S.year).slice(0, 5).map(f => f.amount);
+    const gateMedio = gates.length ? gates.reduce((a, b) => a + b, 0) / gates.length : 0;
+    let casaMes = 0; for (let w = S.round; w < G.WEEKS; w++) { const fx = G.userFixture(S, w); if (fx && fx.isHome && !fx.neutral) casaMes++; if (T.isMonthEnd(S.year, w)) break; }
+    const bilhMes = Math.round(gateMedio * Math.max(casaMes, gates.length ? 2 : 0) / 1000) * 1000;
+    const entra = (c.tv || 0) + spPer + lojaMes + bilhMes;
     const sai = wb + maintMes;
     const saldo = entra - sai;
+    const mesesDeCaixa = saldo < 0 ? Math.floor(c.cash / -saldo) : 99;
     const lanc = S.finance.slice(0, 10).map(f => `<span>${T.dateLabel(f.y || S.year, Math.min(f.r, G.WEEKS) - 1, true)} · ${esc(f.txt)}</span><b class="num ${f.amount < 0 ? 'neg-c' : 'pos-c'}">${f.amount < 0 ? '' : '+'}${fmt(f.amount)}</b>`).join('') || '<span class="muted">Nada ainda. A primeira rodada mexe no caixa.</span><span></span>';
     return `<section class="card"><div class="head"><h2>Finanças${hint('O que entra e sai todo mês de forma fixa. Bilheteria, bicho, bônus e cotas variam conforme a temporada.')}</h2></div>
       <div class="caixao ${c.cash < 0 ? 'neg' : ''}"><span class="eyebrow">Caixa hoje</span><b class="num">${fmt(c.cash)}</b></div>
       <div class="eyebrow grp">Entra por mês</div>
-      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
+      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
       <div class="eyebrow grp">Sai por mês</div>
       <div class="fin"><span>Folha salarial</span><b class="num neg-c">−${fmt(wb)}</b><span>Manutenção da estrutura</span><b class="num ${maintMes ? 'neg-c' : ''}">${maintMes ? '−' + fmt(maintMes) : 'R$ 0'}</b><span class="tot">Sai por mês</span><b class="tot num neg-c">−${fmt(sai)}</b></div>
-      <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. Segure os gastos.`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
-      <p class="tiny muted" style="margin:10px 0 0">Fora isso: bilheteria nos jogos em casa, bicho por resultado, bônus de objetivo e cotas de copa. Em dezembro cai o décimo terceiro (${fmt(wb)}). Teto da folha: ${fmt(c.wageCap)}.</p>
+      <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. ${c.cash <= 0 ? 'O caixa já está negativo: segure os gastos.' : mesesDeCaixa < 6 ? `O caixa de hoje cobre só ${mesesDeCaixa} ${plural(mesesDeCaixa, 'mês', 'meses')} assim. Segure os gastos.` : `O caixa de hoje cobre ${mesesDeCaixa >= 24 ? 'mais de 2 anos' : mesesDeCaixa + ' meses'} assim, sem contar prêmios.`}`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
+      <p class="tiny muted" style="margin:10px 0 0">Fora isso: bicho por resultado, bônus de objetivo, prêmios de copa e da Conmebol. Em dezembro cai o décimo terceiro (${fmt(wb)}). Teto da folha: ${fmt(c.wageCap)}.</p>
       <div class="eyebrow grp">Últimos lançamentos</div>
       <div class="fin small">${lanc}</div></section>`;
   }
@@ -6140,7 +6231,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       ${(() => { const st = S.lastMatch.stats; if (!st) return ''; return `<section class="card"><div class="head"><h2>Números do jogo${hint('Como os dois times se saíram. A barra mostra de quem foi a vantagem em cada item.')}</h2><span class="tiny muted">${esc(club(fx.h).name)} à esquerda</span></div>${cmpStats(st.lado, st.poss, st.us)}</section>`; })()}
       <section class="card"><div class="head"><h2>Notas do time${hint('Nota de cada jogador na partida, de 4 a 10. Verde: 7 ou mais. Vermelho: abaixo de 6.')}</h2></div><div class="row" style="gap:6px">${r.myRatings.slice(0, 14).map(p => `<span class="chip" style="cursor:default">${esc(shortN(p.n))} <b class="${p.r >= 7 ? 'pos-c' : p.r < 6 ? 'neg-c' : ''}">${dec1(p.r)}</b></span>`).join('')}</div></section>
       <div class="grid g2">
-        <section class="card"><div class="head"><h2>Caixa${hint('O que entrou e saiu do caixa nesta data. Folha, cota de TV e patrocínio só caem na virada do mês.')}</h2>${r.payday ? `<span class="tag gold">Fechamento de ${esc(r.payday)}</span>` : ''}</div><div class="fin">${r.payday ? `<span>Cota de TV</span><b class="num pos-c">+${fmt(fin.tv || 0)}</b>` : '<span class="muted" style="grid-column:1/-1">Fora da virada do mês só entra a bilheteria e o que a loja vende. A folha e a cota de TV caem no último jogo do mês.</span>'}${fin.sponsor ? `<span>Patrocínio · ${esc(r.sponsorName || '')}</span><b class="num pos-c">+${fmt(fin.sponsor)}</b>` : ''}${fin.winBonus ? `<span>Bônus por vitória</span><b class="num pos-c">+${fmt(fin.winBonus)}</b>` : ''}${r.payday ? `<span>Folha salarial</span><b class="num neg-c">${fmt(fin.wage || 0)}</b>` : ''}${fin.gate ? `<span>Bilheteria · ${(r.attendance || 0).toLocaleString('pt-BR')} pessoas${r.fill != null ? ` (${Math.round(r.fill * 100)}%)` : ''}</span><b class="num pos-c">+${fmt(fin.gate)}</b>` : ''}${fin.bonus ? `<span>Bônus dos objetivos</span><b class="num pos-c">+${fmt(fin.bonus)}</b>` : ''}${fin.loja ? `<span>Loja · lucro das camisas</span><b class="num pos-c">+${fmt(fin.loja)}</b>` : ''}${fin.bicho ? `<span>Bicho para o elenco${hint('Prêmio que os jogadores recebem por vitória (6% da folha mensal) ou empate (2,5%), como no futebol brasileiro. Quanto mais o time ganha, mais paga.')}</span><b class="num neg-c">${fmt(fin.bicho)}</b>` : ''}${fin.maint ? `<span>Manutenção da estrutura</span><b class="num neg-c">${fmt(fin.maint)}</b>` : ''}${r.cupQuota ? `<span>Cota da Copa do Brasil</span><b class="num pos-c">+${fmt(r.cupQuota)}</b>` : ''}${r.contPrize ? `<span>Prêmio da CONMEBOL${hint('Valores da CONMEBOL 2026 em dólar, convertidos a R$ 5,30 (câmbio fixo do jogo): cota por jogo em casa e por vitória na fase de grupos, prêmio por fase alcançada e pela final.')}</span><b class="num pos-c">+${fmt(r.contPrize)}</b>` : ''}<span class="tot">Saldo da data</span><b class="tot num ${total < 0 ? 'neg-c' : 'pos-c'}">${total < 0 ? '' : '+'}${fmt(total)}</b></div></section>
+        <section class="card"><div class="head"><h2>Caixa${hint('O que entrou e saiu do caixa nesta data. Folha, cota de TV e patrocínio só caem na virada do mês.')}</h2>${r.payday ? `<span class="tag gold">Fechamento de ${esc(r.payday)}</span>` : ''}</div><div class="fin">${r.payday ? `<span>Cota de TV</span><b class="num pos-c">+${fmt(fin.tv || 0)}</b>` : '<span class="muted" style="grid-column:1/-1">Fora da virada do mês só entra a bilheteria e o que a loja vende. A folha e a cota de TV caem no último jogo do mês.</span>'}${fin.sponsor ? `<span>Patrocínio · ${esc(r.sponsorName || '')}</span><b class="num pos-c">+${fmt(fin.sponsor)}</b>` : ''}${fin.winBonus ? `<span>Bônus por vitória</span><b class="num pos-c">+${fmt(fin.winBonus)}</b>` : ''}${r.payday ? `<span>Folha salarial</span><b class="num neg-c">${fmt(fin.wage || 0)}</b>` : ''}${fin.gate ? `<span>Bilheteria · ${(r.attendance || 0).toLocaleString('pt-BR')} pessoas${r.fill != null ? ` (${Math.round(r.fill * 100)}%)` : ''}</span><b class="num pos-c">+${fmt(fin.gate)}</b>` : ''}${fin.bonus ? `<span>Bônus dos objetivos</span><b class="num pos-c">+${fmt(fin.bonus)}</b>` : ''}${fin.loja ? `<span>Loja · lucro das camisas</span><b class="num pos-c">+${fmt(fin.loja)}</b>` : ''}${fin.bicho ? `<span>Bicho ${r.res === 'E' ? 'do empate' : 'da vitória'}${hint('Prêmio que os jogadores recebem por vitória (6% da folha mensal) ou empate (2,5%), como no futebol brasileiro. Quanto mais o time ganha, mais paga.')}</span><b class="num neg-c">${fmt(fin.bicho)}</b>` : ''}${fin.maint ? `<span>Manutenção da estrutura</span><b class="num neg-c">${fmt(fin.maint)}</b>` : ''}${r.cupQuota ? `<span>Cota da Copa do Brasil</span><b class="num pos-c">+${fmt(r.cupQuota)}</b>` : ''}${r.contPrize ? `<span>Prêmio da CONMEBOL${hint('Valores da CONMEBOL 2026 em dólar, convertidos a R$ 5,30 (câmbio fixo do jogo): cota por jogo em casa e por vitória na fase de grupos, prêmio por fase alcançada e pela final.')}</span><b class="num pos-c">+${fmt(r.contPrize)}</b>` : ''}<span class="tot">Saldo da data</span><b class="tot num ${total < 0 ? 'neg-c' : 'pos-c'}">${total < 0 ? '' : '+'}${fmt(total)}</b></div></section>
         <section class="card"><div class="head"><h2>Diretoria${hint('Variação da confiança neste jogo: o resultado comparado com o esperado pela força dos times e pelo mando, mais o ajuste por estar dentro ou longe da meta.')}</h2>${(c => `<span class="tag ${c[1]}">${c[0]}</span>`)(cargoRotulo(S.board.conf))}</div>
           <div class="meter ${S.board.conf < 30 ? 'warn' : ''}"><div class="lbl">Confiança</div><div class="v num">${Math.round(S.board.conf)}<span class="${r.conf >= 0 ? 'pos-c' : 'neg-c'}" style="font-size:15px;margin-left:6px">${r.conf >= 0 ? '+' : ''}${r.conf}</span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, S.board.conf))}%"></i></div></div>
           ${r.compKey && G.position(S, me(), r.compKey) ? `<div class="row between" style="margin-top:12px"><span class="small muted">Posição · ${esc(keyName(r.compKey))}</span><b class="disp" style="font-size:24px">${G.position(S, me(), r.compKey)}º</b></div>` : ""}
@@ -6171,6 +6262,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       default: return vCentral();
     }
   }
+  // Degradê na borda dos filtros só quando tem mais chip escondido à direita.
+  function marcaRolagem(el) { el.classList.toggle('rola', el.scrollWidth > el.clientWidth + 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 4); }
+  document.addEventListener('scroll', e => { if (e.target && e.target.classList && e.target.classList.contains('chips')) marcaRolagem(e.target); }, true);
+  window.addEventListener('resize', () => document.querySelectorAll('.chips').forEach(marcaRolagem));
   function render() {
     try {
       hideTip();
@@ -6183,6 +6278,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       U._tela = tela;
       app.innerHTML = shell(content());
       if (U.view === 'match' && U.match) updateMatchUI([]);
+      document.querySelectorAll('.chips').forEach(marcaRolagem);
       renderSheet();
     } catch (e) {
       try { console.error('[prancheta] falha ao desenhar a tela:', e); } catch (_) { }
@@ -6234,7 +6330,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     avTab: el => { U.avTab = el.dataset.v; if (U.sheet && U.sheet.type === 'avatar') renderSheet(); else render(); },
     avRandom: () => { const a = randomAvatar(); if (U.sheet && U.sheet.type === 'avatar') { S.coach.avatar = a; save(); render(); } else { U.onb.avatar = a; render(); } },
     editAvatar: () => { if (!S.coach.avatar) S.coach.avatar = randomAvatar(); U.sheet = { type: 'avatar' }; renderSheet(); },
-    signSponsor: el => { const sp = G.signSponsor(S, +el.dataset.i); save(); render(); if (sp) { confetti(40); toast(`Contrato assinado com ${esc(G.withB(sp.brand))}.`, 'gold', 3200); } },
+    spConf: el => { U.spConf = +el.dataset.i; render(); const c = document.getElementById('spons'); if (c) c.scrollIntoView({ block: 'nearest' }); },
+    spConfNao: () => { U.spConf = null; render(); },
+    signSponsor: el => { U.spConf = null; const sp = G.signSponsor(S, +el.dataset.i); save(); render(); if (sp) { confetti(40); toast(`Contrato assinado com ${esc(G.withB(sp.brand))}.`, 'gold', 3200); } },
     onbBack: () => { U.onb.step = 1; render(); },
     onbDiv: el => { U.onb.div = el.dataset.v; U.onb.q = ''; render(); },
     tbCont: el => { U.tb.k = el.dataset.v; render(); },

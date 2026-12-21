@@ -58,7 +58,8 @@
   // janelas: do início até a 3ª rodada e da 16ª à 21ª rodada do Brasileirão (datas base 0)
   const WINDOWS = [[0, C.ligaWeek(2)], [C.ligaWeek(15), C.ligaWeek(20)]];
   const isMid = w => !!(C.CAL[w] && C.CAL[w].mid);
-  const LEVELS = [0, 100, 300, 600, 1000, 1500, 2100, 2800, 3600, 4500, 5500];
+  // Curva ~3x mais longa: uma temporada inteira leva ao nível 5; as regalias se espalham por três temporadas.
+  const LEVELS = [0, 300, 900, 1800, 3000, 4500, 6300, 8400, 10800, 13500, 16500];
   const LEVEL_TITLES = ['Estagiário', 'Auxiliar', 'Interino', 'Efetivado', 'Professor', 'Estrategista', 'Comandante', 'Mestre', 'Lenda', 'Lenda', 'Lenda'];
   // As formacoes nascem todas liberadas: travar tatica so punia quem esta comecando.
   // O nivel passou a dar coisas que somam ao que o tecnico ja tem.
@@ -190,8 +191,10 @@
   // metas por série (rank = posição de força na série; na Série D, dentro do grupo de 6)
   function targetFor(rank, div = 'A') {
     if (div === 'A') {
+      // Meta pela posição que o elenco vale: o 3º e o 4º elenco do país não podem ter a meta do 6º.
       if (rank <= 2) return { pos: 3, label: 'Brigar pelo título e terminar no pódio', role: 'Favorito', meta: 'pódio', press: 'alta' };
-      if (rank <= 4) return { pos: 6, label: 'Brigar pelo título e terminar no G-6', role: 'Favorito', meta: 'G-6', press: 'alta' };
+      if (rank <= 4) return { pos: 4, label: 'Brigar pelo título e terminar no G-4', role: 'Favorito', meta: 'G-4', press: 'alta' };
+      if (rank <= 6) return { pos: 6, label: 'Vaga direta na Libertadores (G-6)', role: 'Briga por vaga', meta: 'G-6', press: 'alta' };
       if (rank <= 8) return { pos: 10, label: 'Terminar entre os 10 primeiros', role: 'Briga por vaga', meta: 'top 10', press: 'média' };
       if (rank <= 14) return { pos: 14, label: 'Terminar entre os 14 primeiros', role: 'Meio de tabela', meta: 'top 14', press: 'média' };
       return { pos: 16, label: 'Fugir do Z-4', role: 'Azarão', meta: 'fugir do Z-4', press: 'baixa' };
@@ -310,7 +313,16 @@
     const me = st.coach.club, d = st.clubs[me].div; let rank;
     if (d === 'D') { const key = C.leagueKey(st.comp, me); rank = Object.keys(st.comp.tables[key]).sort((a, b) => strength(st, b) - strength(st, a)).indexOf(me) + 1; }
     else rank = strengthRanks(st, d).indexOf(me) + 1;
-    st.board.target = { ...targetFor(rank, d), div: d }; st.board.rankStrength = rank; st.board.low = 0; st.board.alerta = null; st.board.ultimato = null;
+    const base = { ...targetFor(rank, d), div: d };
+    // A régua sobe com o que o técnico já entregou na mesma série: quem ficou bem acima da meta ou ganhou título
+    // não recebe a mesma meta de novo. Nunca acima do 1º, nunca mais frouxa que a do elenco.
+    const h = (st.history || [])[st.history.length - 1];
+    if (h && h.div === d && d !== 'D' && h.pos && (h.pos < base.pos || (h.cont && h.cont.champion))) {
+      const alvo = Math.max(1, Math.min(base.pos, h.pos + 2));
+      if (alvo < base.pos) { base.pos = alvo; base.label = alvo === 1 ? 'Defender o título' : `Repetir a campanha: terminar entre os ${alvo}`; base.meta = `top ${alvo}`; base.press = 'alta'; base.subiu = true; }
+      else if (h.cont && h.cont.champion) { base.label += ` e voltar a brigar na ${h.cont.cup}`; base.subiu = true; }
+    }
+    st.board.target = base; st.board.rankStrength = rank; st.board.low = 0; st.board.alerta = null; st.board.ultimato = null;
   }
 
   function pushNews(st, type, txt) { st.news.unshift({ y: st.year, r: st.round + 1, type, txt }); if (st.news.length > 80) st.news.length = 80; }
@@ -685,7 +697,8 @@
       Object.entries(ures.ratings).forEach(([pid, r]) => {
         const p = st.players[pid]; if (!p || p.club !== me) return;
         if (p.age <= 23 && p.ovr < p.pot) {
-          let ch = Math.max(0.03, Math.min(0.38, 0.12 + 0.09 * (r - 6.5))); if (st.coach.persona === 'revelador') ch *= 1.5; ch *= cbEvo;
+          // Antes um titular de 20 anos subia +8 num ano. Agora: cerca de +2 a +4 nos jogos, mais a virada do ano.
+          let ch = Math.max(0.012, Math.min(0.09, 0.04 + 0.035 * (r - 6.5))); if (st.coach.persona === 'revelador') ch *= 1.5; ch *= cbEvo;
           if (rngEvo() < ch) { p.ovr++; bumpAt(p, 1); report.evolutions.push({ id: p.id, n: p.n, from: p.ovr - 1, to: p.ovr }); if (p.age <= 21 && p.ovr >= 75) ach('talent'); }
         } else if (p.age >= 31 && r < 6.0 && rngEvo() < 0.06) { p.ovr--; bumpAt(p, -1); report.evolutions.push({ id: p.id, n: p.n, from: p.ovr + 1, to: p.ovr }); }
         p.wage = Math.max(p.wage, E.wageFor(p.ovr) * 0.8 | 0);
@@ -749,7 +762,7 @@
     if (fin && fin.w && !st.cupFinalPaid && (fin.a === me || fin.b === me)) { st.cupFinalPaid = true; report.cupQuota = (report.cupQuota || 0) + payCup(st, 7, fin.w === me); }
     if (!mid) marketTick(st, report);
     if (userMatch) {
-      st.coach.xp += xp; report.xp = xp; st.coach.level = levelFromXp(st.coach.xp);
+      st.coach.xp += xp; report.xp = xp; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp)); // quem já tinha subido na curva antiga não perde nível
       const oppName = st.clubs[fx.opp].name; const myName = st.clubs[me].name;
       pushNews(st, 'result', `${fx.isHome ? myName + ' ' + gf + ' x ' + ga + ' ' + oppName : oppName + ' ' + ga + ' x ' + gf + ' ' + myName} (${fx.label})`);
       if (report.tie) {
@@ -842,7 +855,7 @@
   }
   function wageRoom(st) { const c = st.clubs[st.coach.club]; return c.wageCap - wageBill(st, st.coach.club); }
 
-  function unlockAch(st, k) { if (!st.achievements[k]) { st.achievements[k] = `${st.year}·S${st.round + 1}`; st.coach.xp += 50; st.coach.level = levelFromXp(st.coach.xp); st._newAch = (st._newAch || []).concat(k); } }
+  function unlockAch(st, k) { if (!st.achievements[k]) { st.achievements[k] = `${st.year}·S${st.round + 1}`; st.coach.xp += 50; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp)); st._newAch = (st._newAch || []).concat(k); } }
 
   // ---------- mercado: preço pedido, disposição do jogador, propostas, empréstimos e mercado da IA ----------
   const DIV_PREST = { A: 60, B: 40, C: 25, D: 12 };
@@ -1088,6 +1101,13 @@
   }
   function marketTick(st, report) {
     const rng = rngFor(st, 'market', st.round); const me = st.coach.club;
+    // Proposta que vence sem resposta: quem queria ir fica insatisfeito; quem estava anunciado sai da lista.
+    (st.market.offers || []).forEach(o => {
+      const p = st.players[o.pid]; if (o.expires > st.round || !p || p.club !== me) return;
+      const buyer = st.clubs[o.club] ? st.clubs[o.club].name : 'o clube';
+      if (o.wants) { p.unhappy = Math.max(p.unhappy || 0, 8); pushNews(st, 'club', `A proposta do ${buyer} por ${p.n} venceu sem resposta. Ele queria ir e fica insatisfeito.`); }
+      else if (p.listed) { p.listed = false; pushNews(st, 'club', `A proposta do ${buyer} por ${p.n} venceu sem resposta. O mercado esfria e ele sai da lista de venda.`); }
+    });
     st.market.offers = (st.market.offers || []).filter(o => o.expires > st.round && st.players[o.pid] && st.players[o.pid].club === me);
     if (!windowOpen(st.round + 1) && !windowOpen(st.round)) return;
     const myP = prestige(st, me); const xi = new Set(st.lineup.slots || []);
@@ -1308,7 +1328,7 @@
     if (eff.conf) st.board.conf = Math.max(0, Math.min(100, st.board.conf + eff.conf));
     if (eff.moral) st.morale = Math.max(20, Math.min(92, st.morale + eff.moral));
     if (eff.hype) { const inf = infra(st); inf.hype = Math.max(0.8, Math.min(2.2, inf.hype + eff.hype)); }
-    if (eff.xp) { st.coach.xp += eff.xp; st.coach.level = levelFromXp(st.coach.xp); }
+    if (eff.xp) { st.coach.xp += eff.xp; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp)); }
   }
   function effTxt(eff) {
     if (!eff) return '';
@@ -1469,6 +1489,29 @@
     const pool = strengthRanks(st, up).filter(id => id !== me).slice(-6);
     return pool.filter(id => strength(st, id) > strength(st, me)).slice(0, 2);
   }
+  // Ignorar tem preço: o que acontece quando ninguém responde. O mesmo texto aparece no cartão antes de vencer.
+  const SILENCIO = {
+    aumento: 'Sem resposta, ele fica insatisfeito, rende menos por um tempo e pode pedir para sair. Moral −2.',
+    balada: 'Sem resposta, o grupo entende que há privilégio. Moral −2.',
+    joia: 'Sem resposta, a proposta vence e o clube desiste.',
+    patrocinador: 'Sem resposta, a marca entende como recusa.',
+    torcida: 'Sem resposta, o protesto cresce. Procura na loja −10%.',
+    treino: 'Sem resposta, ele joga no sacrifício: 30% de chance de virar lesão de 4 semanas.',
+    veterano: 'Sem resposta, ele fica insatisfeito. Moral −1.',
+    sondagem: 'Sem resposta, o boato chega à diretoria. Confiança −2.',
+    palestra: 'Sem resposta, o convite vai para outro técnico.',
+  };
+  function silencioEvento(st, ev) {
+    const p = ev.pid ? st.players[ev.pid] : null; const rng = rngFor(st, 'silencio', st.round, ev.k);
+    let txt = SILENCIO[ev.k] || 'Ficou sem resposta.';
+    if (ev.k === 'aumento' && p) { st.morale = Math.max(20, st.morale - 2); p.unhappy = Math.max(p.unhappy || 0, 6); if (rng() < 0.35) { p.listed = true; txt = `${p.n} ficou sem resposta, está insatisfeito e pediu para sair: foi colocado à venda.`; } else txt = `${p.n} ficou sem resposta e está insatisfeito. Moral −2.`; }
+    else if (ev.k === 'balada') st.morale = Math.max(20, st.morale - 2);
+    else if (ev.k === 'torcida') { const inf = infra(st); inf.hype = Math.max(0.8, (inf.hype || 1) - 0.1); }
+    else if (ev.k === 'treino' && p && rng() < 0.3) p.injLater = 4;
+    else if (ev.k === 'veterano' && p) { st.morale = Math.max(20, st.morale - 1); p.unhappy = Math.max(p.unhappy || 0, 4); }
+    else if (ev.k === 'sondagem') st.board.conf = Math.max(0, st.board.conf - 2);
+    pushNews(st, 'club', `${ev.title}: ${txt.replace(/^Sem resposta, /, 'sem resposta, ')}`);
+  }
   function answerEvent(st, i) {
     const L = life(st); const ev = L.event; if (!ev) return null; const o = ev.opts[i]; if (!o) return null;
     const p = ev.pid ? st.players[ev.pid] : null; const me = st.coach.club; const rng = rngFor(st, 'evans', st.round, ev.k);
@@ -1512,7 +1555,7 @@
     if (st.round === WINDOWS[0][1] + 1 || st.round === WINDOWS[1][1] + 1) { const r = checkPromises(st, { windowEnd: true }); if (r.length) report.promises = (report.promises || []).concat(r); }
     // coletiva e evento ignorados expiram
     if (L.presser && L.presser.week < st.round) { L.presser = null; }
-    if (L.event && L.event.week < st.round) { const ev = L.event; L.event = null; pushNews(st, 'club', `${ev.title}: ficou sem resposta e nada mudou.`); }
+    if (L.event && L.event.week < st.round) { const ev = L.event; L.event = null; silencioEvento(st, ev); }
     if (st.round < WEEKS && !st.fired && !mid) {
       if (!L.presser) L.presser = genPresser(st);
       if (!L.event) L.event = genEvent(st);
@@ -1762,7 +1805,13 @@
         money(st, 'tv', c.tv, 'Cota de TV de dezembro');
         money(st, 'wage', -wb, 'Folha salarial de dezembro');
         money(st, 'wage', -wb, 'Décimo terceiro salário');
-        dez = { tv: c.tv, wage: -2 * wb };
+        dez = { tv: c.tv, wage: -2 * wb, sponsor: 0 };
+        // O patrocínio também paga dezembro: 12 parcelas por temporada, como diz o contrato.
+        const sp = st.sponsor;
+        if (sp) {
+          money(st, 'sponsor', sp.per, `Patrocínio ${sp.brand.name} (dezembro)`); sp.earned += sp.per; dez.sponsor = sp.per; sp.left--;
+          if (sp.left <= 0) { pushNews(st, 'club', `Fim do contrato com ${withB(sp.brand)}. Novas propostas de patrocínio na mesa.`); st.sponsor = null; st.sponsorOffers = sponsorOffers(st); }
+        }
       } else c.cash += c.tv - 2 * wb;
     });
     const tvRef = myc.tvFull || myc.tv;
@@ -1790,7 +1839,7 @@
     if (sulChamp) unlockAch(st, 'sula');
     if (promo === 'up') unlockAch(st, 'acesso');
     if (estWon) unlockAch(st, 'estadual');
-    st.coach.xp += xp; st.coach.level = levelFromXp(st.coach.xp);
+    st.coach.xp += xp; st.coach.level = Math.max(st.coach.level || 1, levelFromXp(st.coach.xp));
     st.board.conf = Math.max(20, Math.min(95, st.board.conf + (met ? 15 : -15) + (promo === 'up' ? 10 : promo === 'down' ? -10 : 0) + (libChamp ? 12 : sulChamp ? 6 : 0)));
     if (met) myc.wageCap = Math.round(myc.wageCap * 1.08 / 1000) * 1000;
     const pressure = !met && infra(st).pressure ? infra(st).pressure : 0; if (pressure) st.board.conf = Math.max(0, st.board.conf - pressure);
@@ -1835,7 +1884,7 @@
       if (!p.club) return;
       p.age++;
       let d = 0;
-      if (p.age <= 20) d = rng.int(1, 4); else if (p.age <= 23) d = rng.int(0, 2); else if (p.age <= 28) d = rng.int(-1, 1); else if (p.age <= 31) d = rng.int(-2, 0); else d = rng.int(-3, -1);
+      if (p.age <= 20) d = rng.int(0, 2); else if (p.age <= 23) d = rng.int(0, 1); else if (p.age <= 28) d = rng.int(-1, 1); else if (p.age <= 31) d = rng.int(-2, 0); else d = rng.int(-3, -1);
       const nv = Math.max(45, Math.min(p.age <= 23 ? Math.max(p.pot, p.ovr) : 95, p.ovr + d));
       bumpAt(p, nv - p.ovr);
       p.ovr = nv;
@@ -1866,7 +1915,10 @@
   function fireOffers(st) {
     const me = st.coach.club, d = st.clubs[me].div; const order = ['A', 'B', 'C', 'D'];
     const same = strengthRanks(st, d).filter(id => id !== me); const myIdx = strengthRanks(st, d).indexOf(me);
-    const weaker = same.slice(Math.max(0, myIdx)).slice(0, 2);
+    // Demitido cai de patamar: as propostas vêm de clubes ao menos 4 degraus abaixo na força da série
+    // (antes um índice errado trazia os clubes logo acima, e o técnico demitido do 1º ia para o 2º).
+    const abaixo = same.slice(myIdx + 4);
+    const weaker = (abaixo.length >= 2 ? abaixo : same.slice(-2)).slice(0, 2);
     const low = order[Math.min(3, order.indexOf(d) + 1)];
     const below = low !== d ? strengthRanks(st, low).slice(0, 1) : same.slice(-1);
     return weaker.concat(below).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
@@ -1879,6 +1931,6 @@
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { SILENCIO, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
