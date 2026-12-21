@@ -1958,10 +1958,10 @@
     const ms = U.ms, m = U.match;
     if (m.done) return `<button class="btn primary big block" data-act="finishMatch">Ver resumo do jogo</button>`;
     if (ms.rapido) return `<span class="small muted" style="flex:1">Avançando até a próxima parada…</span><button class="btn" data-act="stopFast">Parar</button>`;
-    return `<div class="seg" role="group" aria-label="Velocidade">${[1, 2, 4].map(s => `<button data-act="speed" data-v="${s}" aria-pressed="${ms.speed === s}" ${tipA('Velocidade da narração: ' + s + '×.')}>${s}×</button>`).join('')}</div>
+    return `<button class="btn only-xs" data-act="speedCycle" aria-label="Velocidade ${ms.speed}×, tocar para mudar">${ms.speed}×</button><div class="seg hide-xs" role="group" aria-label="Velocidade">${[1, 2, 4].map(s => `<button data-act="speed" data-v="${s}" aria-pressed="${ms.speed === s}" ${tipA('Velocidade da narração: ' + s + '×.')}>${s}×</button>`).join('')}</div>
       <button class="btn primary mexer" data-act="openMoment" data-v="manual" ${tipA('Pausa o jogo para mudar a postura ou fazer substituições.')}>${ms.running ? 'Mexer<span class="hide-sm"> no time</span>' : 'Ajustar<span class="hide-sm"> e voltar</span>'}</button>
       <button class="btn" data-act="skipNext" ${tipA('Avança rápido até a próxima parada do jogo: intervalo, gol sofrido, lesão ou reta final.')}>Pular</button>
-      <button class="btn" data-act="skip" ${tipA(U.match.minute < 45 ? 'Simula até o intervalo, onde você decide a postura do segundo tempo. Lesionados são trocados sozinhos.' : 'Simula até o fim sem paradas. Lesionados são trocados sozinhos.')}>${U.match.minute < 45 ? '<span class="hide-sm">Até o </span><span class="only-sm">Ir ao </span>intervalo' : '<span class="hide-sm">Até o fim</span><span class="only-sm">Fim</span>'}</button>
+      <button class="btn" data-act="skip" ${tipA(U.match.minute < 45 ? 'Simula até o intervalo, onde você decide a postura do segundo tempo. Lesionados são trocados sozinhos.' : 'Simula até o fim sem paradas. Lesionados são trocados sozinhos.')}>${U.match.minute < 45 ? '<span class="hide-sm">Até o intervalo</span><span class="only-sm">Intervalo</span>' : '<span class="hide-sm">Até o fim</span><span class="only-sm">Fim</span>'}</button>
       <button class="btn" data-act="sound" aria-label="${U.settings.sound ? 'Desligar som' : 'Ligar som'}" ${tipA(U.settings.sound ? 'Desligar som' : 'Ligar som')}>${U.settings.sound ? IC.sound : IC.mute}</button>`;
   }
 
@@ -1980,7 +1980,7 @@
     const xg = [m.side[0].xg, m.side[1].xg];
     $('stats').innerHTML = cmpStats([0, 1].map(i => ({ shots: m.side[i].shots, onTarget: m.side[i].onTarget, xg: m.side[i].xg, cards: m.side[i].cards.length })), poss / 100, us);
     const feed = $('feed');
-    newEvents.forEach(e => { const txt = evText(e, m); if (!txt) return; const d = document.createElement('div'); d.className = 'ev ' + (e.t === 'goal' ? 'goal ' : '') + (e.side === us ? 'mine' : ''); d.innerHTML = `<span class="m">${(e.min || 90) + "'"}</span><span>${txt}</span>`; feed.prepend(d); });
+    newEvents.forEach(e => { const txt = evText(e, m); if (!txt) return; const d = document.createElement('div'); d.className = 'ev ' + (e.t === 'goal' ? 'goal ' : '') + (e.side === us ? 'mine' : ''); d.innerHTML = `<span class="m">${e.t === 'ft' ? (e.min ?? 90) + "'" : (e.min ?? 0) + "'"}</span><span>${txt}</span>`; feed.prepend(d); });
     $('ctl').innerHTML = matchControls();
   }
 
@@ -2449,6 +2449,7 @@
     joinLeague: () => { const v = (document.getElementById('join-code').value || '').trim().toUpperCase(); const msg = document.getElementById('join-msg'); msg.innerHTML = v.length !== 6 ? '<div class="notice bad small">O código tem 6 letras ou números.</div>' : '<div class="notice warn small">Entrar em ligas chega com as contas online (fase 2). Seu código foi conferido, mas ainda não há servidor para buscá-lo.</div>'; },
     // partida
     speed: el => { U.ms.speed = +el.dataset.v; document.getElementById('ctl').innerHTML = matchControls(); },
+    speedCycle: () => { U.ms.speed = U.ms.speed === 1 ? 2 : U.ms.speed === 2 ? 4 : 1; document.getElementById('ctl').innerHTML = matchControls(); },
     openMoment: () => { if (U.ms.running) openMoment('manual'); },
     useSug: el => { S.lineup.ment = el.dataset.v; save(); render(); toast(`Postura: ${E.MENT[el.dataset.v].label.toLowerCase()}.`, '', 1800); },
     assist: () => { S.coach.assist = S.coach.assist === false; save(); render(); },

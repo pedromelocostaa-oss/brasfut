@@ -911,6 +911,10 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 /* Filtros que rolam de lado: um degradê na borda direita mostra que tem mais. */
 .chips.rola { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
 
+/* Celular estreito: a velocidade vira um botão só que alterna 1×, 2× e 4×, para a barra da partida caber. */
+@media (max-width: 430px) { .hide-xs { display: none !important; } }
+@media (min-width: 431px) { .only-xs { display: none !important; } }
+
 </style>
 </head>
 <body>
@@ -2137,10 +2141,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   // metas por série (rank = posição de força na série; na Série D, dentro do grupo de 6)
   function targetFor(rank, div = 'A') {
     if (div === 'A') {
-      // Meta pela posição que o elenco vale: o 3º e o 4º elenco do país não podem ter a meta do 6º.
+      // Medido em 12/2026 com o motor novo, Cruzeiro (3º elenco) no automático, 8 temporadas: com meta G-4 foi demitido
+      // em 3; com G-6, nenhuma demissão e meta cumprida em 4. Fica G-6; quem entrega mais vê a régua subir pelo histórico.
       if (rank <= 2) return { pos: 3, label: 'Brigar pelo título e terminar no pódio', role: 'Favorito', meta: 'pódio', press: 'alta' };
-      if (rank <= 4) return { pos: 4, label: 'Brigar pelo título e terminar no G-4', role: 'Favorito', meta: 'G-4', press: 'alta' };
-      if (rank <= 6) return { pos: 6, label: 'Vaga direta na Libertadores (G-6)', role: 'Briga por vaga', meta: 'G-6', press: 'alta' };
+      if (rank <= 4) return { pos: 6, label: 'Brigar pelo título e terminar no G-6', role: 'Favorito', meta: 'G-6', press: 'alta' };
       if (rank <= 8) return { pos: 10, label: 'Terminar entre os 10 primeiros', role: 'Briga por vaga', meta: 'top 10', press: 'média' };
       if (rank <= 14) return { pos: 14, label: 'Terminar entre os 14 primeiros', role: 'Meio de tabela', meta: 'top 14', press: 'média' };
       return { pos: 16, label: 'Fugir do Z-4', role: 'Azarão', meta: 'fugir do Z-4', press: 'baixa' };
@@ -6010,10 +6014,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const ms = U.ms, m = U.match;
     if (m.done) return `<button class="btn primary big block" data-act="finishMatch">Ver resumo do jogo</button>`;
     if (ms.rapido) return `<span class="small muted" style="flex:1">Avançando até a próxima parada…</span><button class="btn" data-act="stopFast">Parar</button>`;
-    return `<div class="seg" role="group" aria-label="Velocidade">${[1, 2, 4].map(s => `<button data-act="speed" data-v="${s}" aria-pressed="${ms.speed === s}" ${tipA('Velocidade da narração: ' + s + '×.')}>${s}×</button>`).join('')}</div>
+    return `<button class="btn only-xs" data-act="speedCycle" aria-label="Velocidade ${ms.speed}×, tocar para mudar">${ms.speed}×</button><div class="seg hide-xs" role="group" aria-label="Velocidade">${[1, 2, 4].map(s => `<button data-act="speed" data-v="${s}" aria-pressed="${ms.speed === s}" ${tipA('Velocidade da narração: ' + s + '×.')}>${s}×</button>`).join('')}</div>
       <button class="btn primary mexer" data-act="openMoment" data-v="manual" ${tipA('Pausa o jogo para mudar a postura ou fazer substituições.')}>${ms.running ? 'Mexer<span class="hide-sm"> no time</span>' : 'Ajustar<span class="hide-sm"> e voltar</span>'}</button>
       <button class="btn" data-act="skipNext" ${tipA('Avança rápido até a próxima parada do jogo: intervalo, gol sofrido, lesão ou reta final.')}>Pular</button>
-      <button class="btn" data-act="skip" ${tipA(U.match.minute < 45 ? 'Simula até o intervalo, onde você decide a postura do segundo tempo. Lesionados são trocados sozinhos.' : 'Simula até o fim sem paradas. Lesionados são trocados sozinhos.')}>${U.match.minute < 45 ? '<span class="hide-sm">Até o </span><span class="only-sm">Ir ao </span>intervalo' : '<span class="hide-sm">Até o fim</span><span class="only-sm">Fim</span>'}</button>
+      <button class="btn" data-act="skip" ${tipA(U.match.minute < 45 ? 'Simula até o intervalo, onde você decide a postura do segundo tempo. Lesionados são trocados sozinhos.' : 'Simula até o fim sem paradas. Lesionados são trocados sozinhos.')}>${U.match.minute < 45 ? '<span class="hide-sm">Até o intervalo</span><span class="only-sm">Intervalo</span>' : '<span class="hide-sm">Até o fim</span><span class="only-sm">Fim</span>'}</button>
       <button class="btn" data-act="sound" aria-label="${U.settings.sound ? 'Desligar som' : 'Ligar som'}" ${tipA(U.settings.sound ? 'Desligar som' : 'Ligar som')}>${U.settings.sound ? IC.sound : IC.mute}</button>`;
   }
 
@@ -6032,7 +6036,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const xg = [m.side[0].xg, m.side[1].xg];
     $('stats').innerHTML = cmpStats([0, 1].map(i => ({ shots: m.side[i].shots, onTarget: m.side[i].onTarget, xg: m.side[i].xg, cards: m.side[i].cards.length })), poss / 100, us);
     const feed = $('feed');
-    newEvents.forEach(e => { const txt = evText(e, m); if (!txt) return; const d = document.createElement('div'); d.className = 'ev ' + (e.t === 'goal' ? 'goal ' : '') + (e.side === us ? 'mine' : ''); d.innerHTML = `<span class="m">${(e.min || 90) + "'"}</span><span>${txt}</span>`; feed.prepend(d); });
+    newEvents.forEach(e => { const txt = evText(e, m); if (!txt) return; const d = document.createElement('div'); d.className = 'ev ' + (e.t === 'goal' ? 'goal ' : '') + (e.side === us ? 'mine' : ''); d.innerHTML = `<span class="m">${e.t === 'ft' ? (e.min ?? 90) + "'" : (e.min ?? 0) + "'"}</span><span>${txt}</span>`; feed.prepend(d); });
     $('ctl').innerHTML = matchControls();
   }
 
@@ -6501,6 +6505,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     joinLeague: () => { const v = (document.getElementById('join-code').value || '').trim().toUpperCase(); const msg = document.getElementById('join-msg'); msg.innerHTML = v.length !== 6 ? '<div class="notice bad small">O código tem 6 letras ou números.</div>' : '<div class="notice warn small">Entrar em ligas chega com as contas online (fase 2). Seu código foi conferido, mas ainda não há servidor para buscá-lo.</div>'; },
     // partida
     speed: el => { U.ms.speed = +el.dataset.v; document.getElementById('ctl').innerHTML = matchControls(); },
+    speedCycle: () => { U.ms.speed = U.ms.speed === 1 ? 2 : U.ms.speed === 2 ? 4 : 1; document.getElementById('ctl').innerHTML = matchControls(); },
     openMoment: () => { if (U.ms.running) openMoment('manual'); },
     useSug: el => { S.lineup.ment = el.dataset.v; save(); render(); toast(`Postura: ${E.MENT[el.dataset.v].label.toLowerCase()}.`, '', 1800); },
     assist: () => { S.coach.assist = S.coach.assist === false; save(); render(); },

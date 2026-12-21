@@ -191,10 +191,10 @@
   // metas por série (rank = posição de força na série; na Série D, dentro do grupo de 6)
   function targetFor(rank, div = 'A') {
     if (div === 'A') {
-      // Meta pela posição que o elenco vale: o 3º e o 4º elenco do país não podem ter a meta do 6º.
+      // Medido em 12/2026 com o motor novo, Cruzeiro (3º elenco) no automático, 8 temporadas: com meta G-4 foi demitido
+      // em 3; com G-6, nenhuma demissão e meta cumprida em 4. Fica G-6; quem entrega mais vê a régua subir pelo histórico.
       if (rank <= 2) return { pos: 3, label: 'Brigar pelo título e terminar no pódio', role: 'Favorito', meta: 'pódio', press: 'alta' };
-      if (rank <= 4) return { pos: 4, label: 'Brigar pelo título e terminar no G-4', role: 'Favorito', meta: 'G-4', press: 'alta' };
-      if (rank <= 6) return { pos: 6, label: 'Vaga direta na Libertadores (G-6)', role: 'Briga por vaga', meta: 'G-6', press: 'alta' };
+      if (rank <= 4) return { pos: 6, label: 'Brigar pelo título e terminar no G-6', role: 'Favorito', meta: 'G-6', press: 'alta' };
       if (rank <= 8) return { pos: 10, label: 'Terminar entre os 10 primeiros', role: 'Briga por vaga', meta: 'top 10', press: 'média' };
       if (rank <= 14) return { pos: 14, label: 'Terminar entre os 14 primeiros', role: 'Meio de tabela', meta: 'top 14', press: 'média' };
       return { pos: 16, label: 'Fugir do Z-4', role: 'Azarão', meta: 'fugir do Z-4', press: 'baixa' };

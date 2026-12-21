@@ -885,3 +885,7 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 .mkt-resumo .lnk { margin-left: auto; color: var(--ima); font: 700 13px var(--f-texto); background: none; border: 0; cursor: pointer; padding: 6px 0; }
 /* Filtros que rolam de lado: um degradê na borda direita mostra que tem mais. */
 .chips.rola { -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+
+/* Celular estreito: a velocidade vira um botão só que alterna 1×, 2× e 4×, para a barra da partida caber. */
+@media (max-width: 430px) { .hide-xs { display: none !important; } }
+@media (min-width: 431px) { .only-xs { display: none !important; } }

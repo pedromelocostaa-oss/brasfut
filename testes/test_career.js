@@ -1,5 +1,5 @@
-globalThis.REAL_ROSTERS = require('./rosters.js').REAL;
-const E=require('./engine.js'), G=require('./game.js');
+globalThis.REAL_ROSTERS = require('../jogo/rosters.js').REAL;
+const E=require('../jogo/engine.js'), G=require('../jogo/game.js');
 function run(clubId, seed){
   const st=G.newCareer(seed, clubId, 'Pedro Costa', 'motivador');
   const c=st.clubs[clubId];
@@ -10,6 +10,9 @@ function run(clubId, seed){
   let buyLog='';
   if(target){ const ask=G.askPrice(st,target); let r=G.makeOffer(st,target.id,Math.round(ask*0.8/10000)*10000); buyLog+=r.status+' '; if(r.status==='counter'){ r=G.makeOffer(st,target.id,r.counter); buyLog+=r.status; } else if(r.status==='rejected'){ r=G.makeOffer(st,target.id,ask); buyLog+=r.status; } }
   while(!st.seasonOver && !st.fired){
+    if(G.sponsorPending(st)) G.signSponsor(st,0);
+    // datas sem jogo do usuario (meio de semana das copas, por exemplo) so avancam
+    if(!G.userFixture(st)){ rep=G.simWeek(st); continue; }
     st.lineup={...E.autoLineup(G.squadOf(st,clubId),st.lineup.formation), ment:st.lineup.ment};
     const m=G.prepareUserMatch(st);
     m.startXI=m.side[m.userSide].xi.map(o=>o.p).filter(Boolean);
