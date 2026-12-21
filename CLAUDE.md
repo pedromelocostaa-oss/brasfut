@@ -67,8 +67,8 @@ Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node se
 
 1. `python3 build.py`
 2. Simular pelo menos uma temporada completa no Node e conferir gols por jogo, vitórias do mandante e caixa dos clubes.
-3. Testar as telas em 390px, 820px e 1440px, no claro e no escuro (`testes/ferramentas/tour.cjs`).
-4. Depois do push, abrir o site publicado e jogar até a porta de conta sem erro de JavaScript.
+3. Testar as telas em 390px, 820px e 1440px, no claro e no escuro (`bash testes/ferramentas/copia_teste.sh` e depois `node testes/ferramentas/tour.cjs`).
+4. Depois do push, abrir o site publicado e jogar até a porta de conta sem erro de JavaScript (`node testes/ferramentas/fumaca.cjs`).
 
 ## Não fazer
 

@@ -289,4 +289,19 @@ Robô que escolhe a postura pela força (8 temporadas, Cruzeiro): média de 69,7
 ## Pendências
 
 - 95 (webhook real) e link de parceiro: fora deste ciclo por decisão do Pedro.
-- Cerca de 30 textos ainda usam "semana" como taxa ou duração ("camisas por semana" na loja, "Resultados da semana" na tabela, "lesão de 4 semanas" no evento de treino). Não são "semana X de Y", mas a regra do projeto pede data: fica para uma passada só de copy.
+- Textos de "semana": feitos na Parte 5 (item 102).
+
+---
+
+# Parte 5 (21/12, 16h a 16h40): ajustes depois da Parte 4
+
+Commits `bb7f204` e `5b99ee3`, no ar. Conferido: build, 6 carreiras no Node, telas em 390, 820 e 1440 no claro e no escuro (0 estouro, 0 erro), site publicado até a porta de conta (0 erro de JavaScript).
+
+| # | Estado | Como ficou |
+|---|---|---|
+| 79 | Refeito | A curva ~3× mais longa tirava recompensa justo do período grátis. Agora sobe rápido no começo e devagar depois: `LEVELS = [0, 100, 300, 600, 1000, 1600, 2600, 4200, 6500, 9500, 13500]`. Desbloqueios em `NIVEL` (análise do rival 2, peneira 3, paciência 4, conversa 6, olheiro 8, elite 10). Nas 6 carreiras do `test_career.js`, fim do 1º ano entre o nível 5 e o 8. O nível nunca cai |
+| 93 | Refeito | Demitido só recebe proposta de clube com pelo menos `QUEDA_DEMISSAO` (4) pontos a menos de força na mesma série, completando com a série de baixo. Cruzeiro (80) demitido: Vitória 76, Coritiba 76, Fortaleza (B) 74. A tela de demitido explica a regra |
+| 73 | Ajustado | "Pôr à venda" voltou a ficar visível, na mesma linha de "Comparar" e "Fazer capitão". Só a venda rápida (75% do valor) fica recolhida |
+| 102 | Feito | Textos de "semana" trocados por data, fim de semana ou rodada. Sobra "uma vez por semana" no aviso do Safari, que é tempo real |
+
+Correção à Parte 4, item 93: não era "bug de índice". O código antigo dava clubes logo abaixo do demitido na força, por isso o Flamengo demitido recebia Palmeiras e Cruzeiro. A regra nova é a mudança de design.

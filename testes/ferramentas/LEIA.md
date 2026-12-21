@@ -26,17 +26,48 @@ N=400 MENT='{"retranca":{"expose":0.6}}' node testes/ferramentas/tune.cjs
 
 Calibração atual (21/12/2026): forte em casa, pressão 2,06 e retranca 1,86; fraco fora, retranca 1,04 e equilibrada 0,87.
 
-## tour.cjs: telas em 390, 820 e 1440, claro e escuro
+## copia_teste.sh: a cópia local sem travas
 
-Precisa de uma cópia local do build com as travas de conta e passe desligadas, servida em http://localhost:8790. Nunca publicar essa cópia.
+`tour.cjs` e `temporada.cjs` jogam sem conta e sem passe. Para isso precisam de uma cópia do build com as duas travas desligadas, servida em http://localhost:8790. O script faz o build, copia para `/tmp/prancheta-teste`, desliga as travas só na cópia e sobe o servidor. Nunca publicar essa cópia.
 
 ```bash
-cd jogo && python3 build.py && cd ..
-mkdir -p /tmp/teste && cp app/jogar/* /tmp/teste/
-# na cópia: troque "const PASSE_TRAVA = true" por false e faça configurada() devolver false
-(cd /tmp/teste && python3 -m http.server 8790 &)
-npm i -D playwright && npx playwright install chromium
+bash testes/ferramentas/copia_teste.sh
+```
+
+Uma vez por máquina, para os scripts de navegador:
+
+```bash
+npm i --no-save playwright && npx playwright install chromium
+```
+
+## tour.cjs: telas em 390, 820 e 1440, claro e escuro
+
+```bash
 node testes/ferramentas/tour.cjs
 ```
 
 Grava os prints em `saida-tour/` e lista estouro de largura e erro de JavaScript em `erros.txt`.
+
+## temporada.cjs: uma temporada inteira no navegador
+
+Jogador passivo: assina o primeiro patrocínio, pula as partidas, não mexe em nada. Passa por todas as abas em cinco momentos do ano. Leva de 4 a 8 minutos.
+
+```bash
+CLUBE=CRU OUT=/tmp/saida-temporada node testes/ferramentas/temporada.cjs
+```
+
+Grava prints, o texto de cada tela (`texts.jsonl`), o log e `resumo.json` (jogos, telas vistas, avisos, erros de JavaScript).
+
+## fumaca.cjs: o site publicado até a porta de conta
+
+Passo 4 do "Antes de publicar". Abre o site no ar como iPhone, escolhe o clube, joga a 1ª partida e confere que a tela de criar conta aparece sem erro de JavaScript. Não cria conta e não paga nada. Termina com código 1 se falhar.
+
+```bash
+node testes/ferramentas/fumaca.cjs
+```
+
+Depois de um push, espere a Vercel publicar (uns 15 a 60 s) antes de rodar.
+
+## O que não está aqui de propósito
+
+O teste de pagamento ponta a ponta (cria conta de teste em produção e abre o Mercado Pago) ficou fora do repositório: mexe no banco de produção e o Pedro pediu para não mexer em pagamento agora. Se precisar, peça ao Pedro antes.
