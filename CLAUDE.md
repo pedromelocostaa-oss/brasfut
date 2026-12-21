@@ -48,6 +48,7 @@ Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node se
 - **Parceiros (30% de comissão):** cupom validado na tabela `cupons` (RPC `validar_cupom`); link `?ref=CODIGO` preenche o cupom. Cadastrar: `insert into cupons (codigo, parceiro, contato) values ('JOAOFC', 'João', '@joao');`. Repasse: `select * from repasses;`. O cupom `TESTECRIADOR` existe desativado, só para teste.
 - **Patrocínio:** decisão definitiva até o fim do contrato, sem botão de "recomendado". A tela mostra toda a informação (por mês, duração, luvas, bônus, garantido, média por temporada, vale até) e pede confirmação. Paga 12 parcelas por temporada, dezembro incluído. As marcas são reais, por nome, sem logo: decisão do Pedro, não trocar por inventadas.
 - **Motor:** posturas recalibradas em 21/12 (mais forte ganha mais atacando, mais fraco perde menos se fechando). Série A em cerca de 2,5 gols por jogo. Antes de mexer em `MENT` ou `P` no `engine.js`, rode `testes/ferramentas/tune.cjs` e `sim.cjs` com várias sementes.
+- **Carreira:** curva de nível em `LEVELS` e desbloqueios em `NIVEL` (`game.js`); o nível nunca cai. Demitido só recebe proposta de clube com pelo menos `QUEDA_DEMISSAO` (4) a menos de força ou da série de baixo.
 - **Pendências e histórico:** `docs/auditoria-temporada-completa.md` (itens 48 a 101, com o que foi feito) e `docs/prancheta-backlog.md`.
 
 ## Convenções

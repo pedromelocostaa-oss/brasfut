@@ -29,6 +29,13 @@ Itens 48 a 101 estão em `auditoria-temporada-completa.md`, com o estado de cada
 
 ---
 
+## Feito em 21/12 (tarde)
+
+- **102** Textos de "semana" trocados por data, fim de semana ou rodada (resultados, presets, loja, CT, ídolo, coletiva). Sobra só "uma vez por semana" no aviso do Safari, que é tempo real.
+- **103** Curva de XP rápida no começo e lenta depois: `LEVELS = [0, 100, 300, 600, 1000, 1600, 2600, 4200, 6500, 9500, 13500]`. Os níveis que liberam cada coisa ficam em `NIVEL` no `game.js` (análise 2, peneira 3, paciência 4, conversa 6, olheiro 8, elite 10). O nível nunca cai. Medido nas 6 carreiras do `test_career.js`: fim do 1º ano entre o nível 5 e o 8.
+- **Demissão:** propostas só de clubes com pelo menos `QUEDA_DEMISSAO` (4) pontos a menos de força, completando com a série de baixo. A tela de demitido explica a regra.
+- **Ficha do jogador:** Comparar, Fazer capitão e Pôr à venda na mesma linha. Só a venda rápida (75% do valor) fica recolhida.
+
 ## Falta
 
 | # | O que | Tamanho | Nota |
@@ -38,8 +45,6 @@ Itens 48 a 101 estão em `auditoria-temporada-completa.md`, com o estado de cada
 | 14 | Painel do parceiro (inscrição, aprovação, quanto tem a receber) | 1 dia | Hoje o repasse sai de `select * from repasses;` |
 | 43 | Edge do login: quem joga deslogado uma carreira nova e depois loga pode sobrescrever a da nuvem | 1 h | Afeta só quem já é usuário |
 | 44 | Limpar contas de teste `prancheta.qa.*` | 1 min | Pede confirmação |
-| 102 | Cerca de 30 textos ainda usam "semana" como taxa ou duração ("camisas por semana", "Resultados da semana") | 2 h | Passada só de textos |
-| 103 | Curva de XP: subir 3× mais devagar também tira recompensa do período grátis. Avaliar curva rápida no começo e lenta depois | 1 h | [Inferência] |
 | 1.1 | Buracos de economia do Brasileirinho: sem limite de vendas por temporada e sem trava de revenda | meio dia | `licoes-do-brasileirinho.md` |
 | 1.2 | Placares extremos (até 14 gols somados em 18/11), não medidos depois da recalibração | 1 h | |
 | 10 | Mural de ideias com voto | 1 dia | Moderação desde o dia 1 |
