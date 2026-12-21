@@ -1919,8 +1919,8 @@
   function fireOffers(st) {
     const me = st.coach.club, d = st.clubs[me].div; const order = ['A', 'B', 'C', 'D'];
     const same = strengthRanks(st, d).filter(id => id !== me); const myIdx = strengthRanks(st, d).indexOf(me);
-    // Demitido cai de patamar: as propostas vêm de clubes ao menos 4 degraus abaixo na força da série
-    // (antes um índice errado trazia os clubes logo acima, e o técnico demitido do 1º ia para o 2º).
+    // Demitido cai de patamar: as propostas vêm de clubes ao menos 4 degraus abaixo na força da série.
+    // Antes vinham os clubes logo abaixo (o demitido do Flamengo recebia Palmeiras e Cruzeiro).
     const abaixo = same.slice(myIdx + 4);
     const weaker = (abaixo.length >= 2 ? abaixo : same.slice(-2)).slice(0, 2);
     const low = order[Math.min(3, order.indexOf(d) + 1)];

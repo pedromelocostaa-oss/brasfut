@@ -2327,7 +2327,14 @@
       if (precisaConta()) { portaConta('criar', true); return; }
       if (G.sponsorPending(S)) { toast('Escolha um patrocinador antes.'); return; }
       const reps = []; let n = 0;
-      while (!S.seasonOver && !S.fired && n < G.WEEKS) { reps.push(G.simWeek(S)); n++; if (G.userFixture(S) || G.sponsorPending(S)) break; }
+      // Para também quando chega evento ou proposta nova: ignorar agora tem consequência, então nada pode vencer sem aparecer na tela.
+      const ids = () => new Set((S.market.offers || []).map(o => o.id));
+      while (!S.seasonOver && !S.fired && n < G.WEEKS) {
+        const antes = ids(); reps.push(G.simWeek(S)); n++;
+        const ev = S.life && S.life.event && S.life.event.week === S.round;
+        const novaProposta = (S.market.offers || []).some(o => !antes.has(o.id));
+        if (G.userFixture(S) || G.sponsorPending(S) || ev || novaProposta) break;
+      }
       afterSim(reps);
     },
     onbPersona: el => { U.onb.persona = el.dataset.v; render(); },
