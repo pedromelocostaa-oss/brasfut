@@ -304,7 +304,7 @@
     st.results = [];
     st.round = 0; st.seasonOver = false;
     setTarget(st);
-    Object.values(st.players).forEach(p => { p.g = 0; p.a = 0; p.apps = 0; p.rsum = 0; p.yc = 0; });
+    Object.values(st.players).forEach(p => { p.g = 0; p.gl = 0; p.a = 0; p.apps = 0; p.rsum = 0; p.yc = 0; });
     genObjectives(st);
     genProspects(st);
     if (st.lineup) applyPresetFor(st);
@@ -535,7 +535,9 @@
 
   function suggestMent(st) {
     const fx = userFixture(st); if (!fx) return 'equilibrada';
-    return E.aiMentality(strength(st, st.coach.club) - strength(st, fx.opp), fx.home);
+    // Sugestão do auxiliar pelo motor novo: mais forte vai para cima; mais fraco, principalmente fora, se fecha.
+    const d = strength(st, st.coach.club) - strength(st, fx.opp) + (fx.neutral ? 0 : fx.isHome ? 1.5 : -1.5);
+    return d >= 1.5 ? 'ofensiva' : d <= -3 ? 'retranca' : d <= -1 ? 'defensiva' : 'equilibrada';
   }
 
   // altitude: mandante acima de 2.500 m contra visitante de baixo ganha vantagem extra (até 10%)
@@ -576,6 +578,8 @@
         const r = E.matchRating(m.rng, p, slot, s, m, si);
         ratings[pid] = r;
         p.apps++; p.rsum += r; p.g += p._g || 0; p.a += p._a || 0;
+        // gols só da liga, para o ranking de artilheiros da série (antes somava estadual e copas)
+        if (['A', 'B', 'C', 'D'].includes(m.mt.comp)) p.gl = (p.gl || 0) + (p._g || 0);
         if (p.condLive != null) p.cond = Math.max(5, p.condLive);
         // amarelos contam por competição: o 3º na mesma competição suspende o próximo jogo e a conta recomeça.
         // O amarelo do jogo em que foi expulso não conta.
@@ -1845,7 +1849,7 @@
     const pressure = !met && infra(st).pressure ? infra(st).pressure : 0; if (pressure) st.board.conf = Math.max(0, st.board.conf - pressure);
     let licPen = 0; const pv = st.coach.provisional; if (pv && pv.year === st.year && !hasLic(st, pv.need)) { licPen = 10; st.board.conf = Math.max(0, st.board.conf - 10); pushNews(st, 'club', `Sem a ${LIC[pv.need].name}, a CBF renova a licença provisória com multa e a diretoria se irrita (confiança −10).`); }
     const divIds = new Set(divClubs(st, d));
-    const scorers = Object.values(st.players).filter(p => p.club && divIds.has(p.club)).sort((a, b) => b.g - a.g).slice(0, 3).map(p => ({ n: p.n, club: p.club, g: p.g }));
+    const scorers = Object.values(st.players).filter(p => p.club && divIds.has(p.club)).sort((a, b) => (b.gl || 0) - (a.gl || 0)).slice(0, 3).map(p => ({ n: p.n, club: p.club, g: p.gl || 0 }));
     const summary = { year: st.year, div: d, league: d === 'D' ? 'Série D' : C.DIV_NAME[d], pos: myPos, points: myRow.p, champion: out.champ[d] || null, champs: out.champ, met, target: st.board.target, prize, cupPrize, titleBonus, dezembro: dez, xp, scorers, promo, pressure, licPen, promises: promDone, cup: reach, cont: contR, contPrize: st.contEarned || 0, contNext: { L: st.contNext.L.includes(me), S: st.contNext.S.includes(me) }, est: estKey ? { name: st.comp.est[estKey].name, won: estWon, champ: out.est[estKey] || null } : null, up: out.up, down: out.down };
     st.history.push(summary);
     if (out.champ.A) pushNews(st, 'club', `${st.clubs[out.champ.A].name} é campeão brasileiro de ${st.year}.`);

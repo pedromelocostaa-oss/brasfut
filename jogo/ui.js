@@ -266,7 +266,7 @@
     if (!U._avisoContado) { U._avisoContado = true; S.avisoAberturas = (S.avisoAberturas || 0) + 1; }
     const noTopo = (S.avisoAberturas || 1) <= 1;
     if ((posicao === 'topo') !== noTopo) return '';
-    return `<div class="notice warn" id="aviso-tela"${noTopo ? '' : ' style="margin-top:16px"'}><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
+    return `<div class="notice warn" id="aviso-tela" style="${noTopo ? 'margin-bottom:16px' : 'margin-top:16px'}"><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="comoSalvar">Como faço</button><button class="btn ghost" data-act="avisoOk">Já entendi</button></div></div>`;
   }
 
@@ -2093,9 +2093,9 @@
 
   function recommend(m) {
     const us = m.userSide, os = 1 - us; const diff = m.score[us] - m.score[os]; const om = m.side[os].ment;
-    if (diff >= 1 && m.minute >= 60) return ['retranca', 'Segura o resultado: nas simulações, a retranca mantém a vitória em 83% a 87% dos jogos, contra cerca de 75% atacando.'];
-    if (diff < 0 && m.minute >= 45) return ['pressao', 'Para buscar o resultado, a pressão total dobra a chance de reação em relação à retranca.'];
-    if (om === 'pressao' || om === 'ofensiva') return ['defensiva', 'O rival se expõe: a defensiva deixa seus contra-ataques 22% mais perigosos.'];
+    if (diff >= 1 && m.minute >= 60) return ['retranca', 'Segura o resultado: na retranca o rival chuta menos e com menos perigo (cerca de 40% menos qualidade por chance). Você quase não ataca.'];
+    if (diff < 0 && m.minute >= 45) return ['pressao', 'Para buscar o resultado: a pressão total cria mais chances, mas deixa a defesa exposta e cansa depois dos 65\'.'];
+    if (om === 'pressao' || om === 'ofensiva') return ['defensiva', 'O rival se expõe: na defensiva você sofre menos e seus contra-ataques ficam 15% mais perigosos.'];
     if (om === 'retranca') return ['pressao', 'Pressão abre retranca: o cerco empurra o rival para trás e aumenta suas chances.'];
     if (om === 'defensiva') return ['equilibrada', 'Contra time fechado, a equilibrada cria sem se expor ao contra-ataque.'];
     return ['equilibrada', 'Jogo parelho: mantenha o equilíbrio e observe a reação do rival.'];

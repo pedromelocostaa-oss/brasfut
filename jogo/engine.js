@@ -123,15 +123,18 @@
 
   // ---------- posturas (calibradas por simulacao: ver documento de design) ----------
   const MENT_KEYS = ['retranca', 'defensiva', 'equilibrada', 'ofensiva', 'pressao'];
+  // Recalibrado em 12/2026 com 500 partidas por linha: antes atacar era sempre melhor (retranca cortava os seus
+  // gols muito mais que os do rival). Agora recuar corta de verdade o que o rival cria e atacar expõe de verdade:
+  // o time mais forte ganha mais indo para cima; o mais fraco perde menos se fechando.
   const MENT = {
-    retranca: { label: 'Retranca', pace: 0.62, tilt: -0.08, expose: 0.92, counter: 1.08, tired: 1, cards: 1.25, cond: 0.9, txt: 'Todos atrás da linha da bola. Corta o ritmo do jogo: ideal para segurar resultado.' },
-    defensiva: { label: 'Defensiva', pace: 0.84, tilt: -0.05, expose: 0.96, counter: 1.15, tired: 1, cards: 1.1, cond: 0.95, txt: 'Linhas baixas e saída rápida. Pune quem se expõe no contra-ataque.' },
+    retranca: { label: 'Retranca', pace: 0.75, tilt: -0.04, expose: 0.62, counter: 1.15, tired: 1, cards: 1.25, cond: 0.9, txt: 'Todos atrás da linha da bola. O rival cria bem menos, mas você quase não ataca: serve para segurar resultado ou para o time mais fraco.' },
+    defensiva: { label: 'Defensiva', pace: 0.92, tilt: -0.02, expose: 0.86, counter: 1.15, tired: 1, cards: 1.1, cond: 0.95, txt: 'Linhas baixas e saída rápida. Sofre menos e pune quem se expõe no contra-ataque.' },
     equilibrada: { label: 'Equilibrada', pace: 1, tilt: 0, expose: 1, counter: 1, tired: 1, cards: 1, cond: 1, txt: 'O jogo fica do tamanho dos elencos.' },
-    ofensiva: { label: 'Ofensiva', pace: 1.10, tilt: 0.06, expose: 1.10, counter: 1, tired: 0.95, cards: 1, cond: 1.08, txt: 'Laterais sobem e o time vai para cima. Mais gols a favor e contra.' },
-    pressao: { label: 'Pressão total', pace: 1.20, tilt: 0.11, expose: 1.20, counter: 1, tired: 0.85, cards: 1.45, cond: 1.3, txt: 'Marcação no campo todo. Abre retranca, mas cansa depois dos 65\' e expõe a defesa.' },
+    ofensiva: { label: 'Ofensiva', pace: 1.12, tilt: 0.08, expose: 1.08, counter: 1, tired: 0.95, cards: 1, cond: 1.08, txt: 'Laterais sobem e o time vai para cima. Mais gols a favor e contra: rende mais para quem é mais forte.' },
+    pressao: { label: 'Pressão total', pace: 1.22, tilt: 0.12, expose: 1.20, counter: 1, tired: 0.85, cards: 1.45, cond: 1.3, txt: 'Marcação no campo todo. Abre retranca, mas cansa depois dos 65\' e deixa a defesa exposta.' },
   };
   const SIEGE = { 'pressao|retranca': 0.07, 'pressao|defensiva': 0.02, 'ofensiva|retranca': 0.03 };
-  const P = { baseChances: 9.6, possExp: 2.7, attExp: 2.05, baseXg: 0.112, home: 1.16, away: 0.89, coverPen: 0.35, lateAmp: 2.0, convAdj: 4, penRate: 0.13, fkRate: 0.45 };
+  const P = { baseChances: 9.6, possExp: 2.7, attExp: 2.05, baseXg: 0.109, home: 1.16, away: 0.89, coverPen: 0.35, lateAmp: 2.0, convAdj: 4, penRate: 0.13, fkRate: 0.45 };
 
   const PERSONAS = {
     motivador: { label: 'Motivador', txt: 'Levanta o time nos momentos difíceis.', match: 'Perdendo no 2º tempo, o time cria 10% mais chances.' },

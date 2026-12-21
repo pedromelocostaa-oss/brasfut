@@ -1124,15 +1124,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   // ---------- posturas (calibradas por simulacao: ver documento de design) ----------
   const MENT_KEYS = ['retranca', 'defensiva', 'equilibrada', 'ofensiva', 'pressao'];
+  // Recalibrado em 12/2026 com 500 partidas por linha: antes atacar era sempre melhor (retranca cortava os seus
+  // gols muito mais que os do rival). Agora recuar corta de verdade o que o rival cria e atacar expõe de verdade:
+  // o time mais forte ganha mais indo para cima; o mais fraco perde menos se fechando.
   const MENT = {
-    retranca: { label: 'Retranca', pace: 0.62, tilt: -0.08, expose: 0.92, counter: 1.08, tired: 1, cards: 1.25, cond: 0.9, txt: 'Todos atrás da linha da bola. Corta o ritmo do jogo: ideal para segurar resultado.' },
-    defensiva: { label: 'Defensiva', pace: 0.84, tilt: -0.05, expose: 0.96, counter: 1.15, tired: 1, cards: 1.1, cond: 0.95, txt: 'Linhas baixas e saída rápida. Pune quem se expõe no contra-ataque.' },
+    retranca: { label: 'Retranca', pace: 0.75, tilt: -0.04, expose: 0.62, counter: 1.15, tired: 1, cards: 1.25, cond: 0.9, txt: 'Todos atrás da linha da bola. O rival cria bem menos, mas você quase não ataca: serve para segurar resultado ou para o time mais fraco.' },
+    defensiva: { label: 'Defensiva', pace: 0.92, tilt: -0.02, expose: 0.86, counter: 1.15, tired: 1, cards: 1.1, cond: 0.95, txt: 'Linhas baixas e saída rápida. Sofre menos e pune quem se expõe no contra-ataque.' },
     equilibrada: { label: 'Equilibrada', pace: 1, tilt: 0, expose: 1, counter: 1, tired: 1, cards: 1, cond: 1, txt: 'O jogo fica do tamanho dos elencos.' },
-    ofensiva: { label: 'Ofensiva', pace: 1.10, tilt: 0.06, expose: 1.10, counter: 1, tired: 0.95, cards: 1, cond: 1.08, txt: 'Laterais sobem e o time vai para cima. Mais gols a favor e contra.' },
-    pressao: { label: 'Pressão total', pace: 1.20, tilt: 0.11, expose: 1.20, counter: 1, tired: 0.85, cards: 1.45, cond: 1.3, txt: 'Marcação no campo todo. Abre retranca, mas cansa depois dos 65\' e expõe a defesa.' },
+    ofensiva: { label: 'Ofensiva', pace: 1.12, tilt: 0.08, expose: 1.08, counter: 1, tired: 0.95, cards: 1, cond: 1.08, txt: 'Laterais sobem e o time vai para cima. Mais gols a favor e contra: rende mais para quem é mais forte.' },
+    pressao: { label: 'Pressão total', pace: 1.22, tilt: 0.12, expose: 1.20, counter: 1, tired: 0.85, cards: 1.45, cond: 1.3, txt: 'Marcação no campo todo. Abre retranca, mas cansa depois dos 65\' e deixa a defesa exposta.' },
   };
   const SIEGE = { 'pressao|retranca': 0.07, 'pressao|defensiva': 0.02, 'ofensiva|retranca': 0.03 };
-  const P = { baseChances: 9.6, possExp: 2.7, attExp: 2.05, baseXg: 0.112, home: 1.16, away: 0.89, coverPen: 0.35, lateAmp: 2.0, convAdj: 4, penRate: 0.13, fkRate: 0.45 };
+  const P = { baseChances: 9.6, possExp: 2.7, attExp: 2.05, baseXg: 0.109, home: 1.16, away: 0.89, coverPen: 0.35, lateAmp: 2.0, convAdj: 4, penRate: 0.13, fkRate: 0.45 };
 
   const PERSONAS = {
     motivador: { label: 'Motivador', txt: 'Levanta o time nos momentos difíceis.', match: 'Perdendo no 2º tempo, o time cria 10% mais chances.' },
@@ -2226,7 +2229,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     st.results = [];
     st.round = 0; st.seasonOver = false;
     setTarget(st);
-    Object.values(st.players).forEach(p => { p.g = 0; p.a = 0; p.apps = 0; p.rsum = 0; p.yc = 0; });
+    Object.values(st.players).forEach(p => { p.g = 0; p.gl = 0; p.a = 0; p.apps = 0; p.rsum = 0; p.yc = 0; });
     genObjectives(st);
     genProspects(st);
     if (st.lineup) applyPresetFor(st);
@@ -2457,7 +2460,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   function suggestMent(st) {
     const fx = userFixture(st); if (!fx) return 'equilibrada';
-    return E.aiMentality(strength(st, st.coach.club) - strength(st, fx.opp), fx.home);
+    // Sugestão do auxiliar pelo motor novo: mais forte vai para cima; mais fraco, principalmente fora, se fecha.
+    const d = strength(st, st.coach.club) - strength(st, fx.opp) + (fx.neutral ? 0 : fx.isHome ? 1.5 : -1.5);
+    return d >= 1.5 ? 'ofensiva' : d <= -3 ? 'retranca' : d <= -1 ? 'defensiva' : 'equilibrada';
   }
 
   // altitude: mandante acima de 2.500 m contra visitante de baixo ganha vantagem extra (até 10%)
@@ -2498,6 +2503,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const r = E.matchRating(m.rng, p, slot, s, m, si);
         ratings[pid] = r;
         p.apps++; p.rsum += r; p.g += p._g || 0; p.a += p._a || 0;
+        // gols só da liga, para o ranking de artilheiros da série (antes somava estadual e copas)
+        if (['A', 'B', 'C', 'D'].includes(m.mt.comp)) p.gl = (p.gl || 0) + (p._g || 0);
         if (p.condLive != null) p.cond = Math.max(5, p.condLive);
         // amarelos contam por competição: o 3º na mesma competição suspende o próximo jogo e a conta recomeça.
         // O amarelo do jogo em que foi expulso não conta.
@@ -3767,7 +3774,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const pressure = !met && infra(st).pressure ? infra(st).pressure : 0; if (pressure) st.board.conf = Math.max(0, st.board.conf - pressure);
     let licPen = 0; const pv = st.coach.provisional; if (pv && pv.year === st.year && !hasLic(st, pv.need)) { licPen = 10; st.board.conf = Math.max(0, st.board.conf - 10); pushNews(st, 'club', `Sem a ${LIC[pv.need].name}, a CBF renova a licença provisória com multa e a diretoria se irrita (confiança −10).`); }
     const divIds = new Set(divClubs(st, d));
-    const scorers = Object.values(st.players).filter(p => p.club && divIds.has(p.club)).sort((a, b) => b.g - a.g).slice(0, 3).map(p => ({ n: p.n, club: p.club, g: p.g }));
+    const scorers = Object.values(st.players).filter(p => p.club && divIds.has(p.club)).sort((a, b) => (b.gl || 0) - (a.gl || 0)).slice(0, 3).map(p => ({ n: p.n, club: p.club, g: p.gl || 0 }));
     const summary = { year: st.year, div: d, league: d === 'D' ? 'Série D' : C.DIV_NAME[d], pos: myPos, points: myRow.p, champion: out.champ[d] || null, champs: out.champ, met, target: st.board.target, prize, cupPrize, titleBonus, dezembro: dez, xp, scorers, promo, pressure, licPen, promises: promDone, cup: reach, cont: contR, contPrize: st.contEarned || 0, contNext: { L: st.contNext.L.includes(me), S: st.contNext.S.includes(me) }, est: estKey ? { name: st.comp.est[estKey].name, won: estWon, champ: out.est[estKey] || null } : null, up: out.up, down: out.down };
     st.history.push(summary);
     if (out.champ.A) pushNews(st, 'club', `${st.clubs[out.champ.A].name} é campeão brasileiro de ${st.year}.`);
@@ -4290,7 +4297,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (!U._avisoContado) { U._avisoContado = true; S.avisoAberturas = (S.avisoAberturas || 0) + 1; }
     const noTopo = (S.avisoAberturas || 1) <= 1;
     if ((posicao === 'topo') !== noTopo) return '';
-    return `<div class="notice warn" id="aviso-tela"${noTopo ? '' : ' style="margin-top:16px"'}><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
+    return `<div class="notice warn" id="aviso-tela" style="${noTopo ? 'margin-bottom:16px' : 'margin-top:16px'}"><b>Guarde o Prancheta na tela de início.</b> No iPhone e no iPad, o Safari apaga o que os sites guardam depois de 7 dias sem você abrir, e é ali que a sua carreira fica. Pelo ícone na tela de início isso não acontece.
       <div class="row" style="gap:8px;margin-top:10px"><button class="btn primary" data-act="comoSalvar">Como faço</button><button class="btn ghost" data-act="avisoOk">Já entendi</button></div></div>`;
   }
 
@@ -4735,7 +4742,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   function formacaoCard() {
     const c = S.coach; const lic = G.LIC[c.lic || 'B']; const sd = c.study; const pv = c.provisional;
     const opts = G.studyOptions(S);
-    const row = o => `<div class="pr-row"><span><b>${esc(o.name)}</b><span class="tiny muted">${esc(o.txt)}${o.kind === 'curso' ? ' Curso do jogo.' : ''}</span></span><span>${o.done ? '<span class="tag good">Concluído</span>' : sd && sd.k === o.k ? `<span class="tag blue">Estudando · até ${dataFds(sd.left)}</span>` : `<button class="btn ${o.locked || sd ? '' : 'primary'}" data-act="study" data-k="${o.k}" ${o.locked || sd ? 'aria-disabled="true"' : ''} ${tipA(o.locked ? `Precisa da ${o.req} antes.` : sd ? 'Um curso por vez.' : `O clube paga ${fmt(o.price)}. Termina em ${dataFds(o.weeks)}. Enquanto estuda, seus jogadores recuperam 2 a menos de condição por rodada.`)}>Até ${dataFds(o.weeks)} · ${fmt(o.price)}</button>`}</span></div>`;
+    const row = o => `<div class="pr-row"><span><b>${esc(o.name)}</b><span class="tiny muted">${esc(o.txt)}${o.kind === 'curso' ? ' Curso do jogo.' : ''}${o.done ? '' : ` <span style="color:var(--ambar)">Custo real: até ${dataFds(o.weeks)}, o elenco recupera 2 a menos de condição por rodada.</span>`}</span></span><span>${o.done ? '<span class="tag good">Concluído</span>' : sd && sd.k === o.k ? `<span class="tag blue">Estudando · até ${dataFds(sd.left)}</span>` : `<button class="btn ${o.locked || sd ? '' : 'primary'}" data-act="study" data-k="${o.k}" ${o.locked || sd ? 'aria-disabled="true"' : ''} ${tipA(o.locked ? `Precisa da ${o.req} antes.` : sd ? 'Um curso por vez.' : `O clube paga ${fmt(o.price)}. Termina em ${dataFds(o.weeks)}. Enquanto estuda, seus jogadores recuperam 2 a menos de condição por rodada.`)}>Até ${dataFds(o.weeks)} · ${fmt(o.price)}</button>`}</span></div>`;
     return `<section class="card"><div class="head"><h2>Formação do técnico${hint('Licenças reais da CBF Academy (cargas e preços de 2025). A Pró é exigida na Série A e nos torneios da Conmebol; sem ela, a CBF dá licença provisória até o fim da temporada. Cursos livres são do jogo. Um curso por vez.')}</h2><span class="tag ${c.lic === 'PRO' ? 'good' : 'blue'}">${esc(lic.name)}</span></div>
       ${pv ? `<div class="notice warn small" style="margin-bottom:10px"><b>Licença provisória:</b> conclua a ${esc(G.LIC[pv.need].name)} até o fim de ${pv.year}, ou a confiança cai 10.</div>` : ''}
       ${sd ? `<div class="build"><div class="row between small"><b>Estudando: ${esc(sd.name)}</b><span class="muted">termina em ${dataFds(sd.left)}</span></div><div class="bar"><i style="width:${Math.round((sd.total - sd.left) / sd.total * 100)}%"></i></div></div>` : ''}
@@ -6117,9 +6124,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   function recommend(m) {
     const us = m.userSide, os = 1 - us; const diff = m.score[us] - m.score[os]; const om = m.side[os].ment;
-    if (diff >= 1 && m.minute >= 60) return ['retranca', 'Segura o resultado: nas simulações, a retranca mantém a vitória em 83% a 87% dos jogos, contra cerca de 75% atacando.'];
-    if (diff < 0 && m.minute >= 45) return ['pressao', 'Para buscar o resultado, a pressão total dobra a chance de reação em relação à retranca.'];
-    if (om === 'pressao' || om === 'ofensiva') return ['defensiva', 'O rival se expõe: a defensiva deixa seus contra-ataques 22% mais perigosos.'];
+    if (diff >= 1 && m.minute >= 60) return ['retranca', 'Segura o resultado: na retranca o rival chuta menos e com menos perigo (cerca de 40% menos qualidade por chance). Você quase não ataca.'];
+    if (diff < 0 && m.minute >= 45) return ['pressao', 'Para buscar o resultado: a pressão total cria mais chances, mas deixa a defesa exposta e cansa depois dos 65\'.'];
+    if (om === 'pressao' || om === 'ofensiva') return ['defensiva', 'O rival se expõe: na defensiva você sofre menos e seus contra-ataques ficam 15% mais perigosos.'];
     if (om === 'retranca') return ['pressao', 'Pressão abre retranca: o cerco empurra o rival para trás e aumenta suas chances.'];
     if (om === 'defensiva') return ['equilibrada', 'Contra time fechado, a equilibrada cria sem se expor ao contra-ataque.'];
     return ['equilibrada', 'Jogo parelho: mantenha o equilíbrio e observe a reação do rival.'];
