@@ -38,6 +38,13 @@ Deno.serve(async (req) => {
     } catch (_) {
       uid = pay.external_reference || null;
     }
+    // O checkout gravado antes do pagamento e a fonte da atribuicao; a referencia do MP so completa.
+    const prefId = (pay.metadata && pay.metadata.preference_id) || pay.preference_id || null;
+    if (prefId) {
+      const kr = await fetch(`${SUPABASE_URL}/rest/v1/checkouts?select=user_id,cupom&pref_id=eq.${encodeURIComponent(String(prefId))}`, { headers: svc });
+      const k = kr.ok ? (await kr.json().catch(() => []))[0] : null;
+      if (k) { uid = uid || k.user_id || null; cupom = k.cupom || cupom; }
+    }
 
     await fetch(`${SUPABASE_URL}/rest/v1/pagamentos?on_conflict=mp_payment_id`, {
       method: "POST",
@@ -48,6 +55,7 @@ Deno.serve(async (req) => {
         status: pay.status,
         valor: Math.round((pay.transaction_amount || 0) * 100),
         cupom,
+        pref_id: prefId ? String(prefId) : null,
       }),
     });
 

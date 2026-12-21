@@ -130,9 +130,19 @@
     const url = d && (d.init_point || d.sandbox_init_point);
     if (!r.ok || !url) {
       if (d && d.erro === 'pagamento_nao_configurado') return { erro: 'O pagamento ainda nao esta ativo. Tente mais tarde.' };
+      if (d && d.erro === 'cupom_invalido') return { erro: 'Esse cupom nao vale. Tire o cupom ou confira com quem te passou.' };
       return { erro: 'Nao deu para abrir o pagamento agora. Tente de novo.' };
     }
     return { ok: true, url: url };
+  }
+  // Confere o cupom de parceiro. Devolve { ok, codigo, parceiro } ou { erro }.
+  async function validarCupom(cod) {
+    const r = await pega(REST + '/rpc/validar_cupom', { method: 'POST', headers: h(), body: JSON.stringify({ c: cod || '' }) });
+    if (r._rede) return { erro: 'Sem conexao agora. Tente de novo.' };
+    const arr = await r.json().catch(() => []);
+    if (!r.ok) return { erro: 'Nao deu para conferir o cupom agora.' };
+    if (!arr || !arr[0]) return { erro: 'Cupom nao encontrado. Confira com quem te passou.' };
+    return { ok: true, codigo: arr[0].codigo, parceiro: arr[0].parceiro };
   }
   // Le no servidor se a conta tem o passe. _off = nao deu para checar agora.
   async function meuPlano() {
@@ -144,7 +154,7 @@
     return { passe: !!(arr && arr[0] && arr[0].passe) };
   }
 
-  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, meuPlano };
+  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, validarCupom, meuPlano };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Nuvem = api;
 })(typeof self !== 'undefined' ? self : this);

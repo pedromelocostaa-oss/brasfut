@@ -463,6 +463,7 @@ footer p{margin:0;max-width:62ch}
 </footer>
 
 <script>
+    try { var ref = new URLSearchParams(location.search).get('ref'); if (ref && /^[A-Za-z0-9-]{3,24}$/.test(ref)) localStorage.setItem('prancheta.ref', ref.toUpperCase().replace(/[^A-Z0-9]/g, '')); } catch (e) { }
 (function () {
   var grade = document.getElementById('grade'), q = document.getElementById('q'),
       vazio = document.getElementById('vazio'), abas = document.getElementById('abas');

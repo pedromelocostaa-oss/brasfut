@@ -3898,9 +3898,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const url = d && (d.init_point || d.sandbox_init_point);
     if (!r.ok || !url) {
       if (d && d.erro === 'pagamento_nao_configurado') return { erro: 'O pagamento ainda nao esta ativo. Tente mais tarde.' };
+      if (d && d.erro === 'cupom_invalido') return { erro: 'Esse cupom nao vale. Tire o cupom ou confira com quem te passou.' };
       return { erro: 'Nao deu para abrir o pagamento agora. Tente de novo.' };
     }
     return { ok: true, url: url };
+  }
+  // Confere o cupom de parceiro. Devolve { ok, codigo, parceiro } ou { erro }.
+  async function validarCupom(cod) {
+    const r = await pega(REST + '/rpc/validar_cupom', { method: 'POST', headers: h(), body: JSON.stringify({ c: cod || '' }) });
+    if (r._rede) return { erro: 'Sem conexao agora. Tente de novo.' };
+    const arr = await r.json().catch(() => []);
+    if (!r.ok) return { erro: 'Nao deu para conferir o cupom agora.' };
+    if (!arr || !arr[0]) return { erro: 'Cupom nao encontrado. Confira com quem te passou.' };
+    return { ok: true, codigo: arr[0].codigo, parceiro: arr[0].parceiro };
   }
   // Le no servidor se a conta tem o passe. _off = nao deu para checar agora.
   async function meuPlano() {
@@ -3912,7 +3922,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return { passe: !!(arr && arr[0] && arr[0].passe) };
   }
 
-  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, meuPlano };
+  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, validarCupom, meuPlano };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Nuvem = api;
 })(typeof self !== 'undefined' ? self : this);
@@ -3931,7 +3941,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   let S = null;
   // ferramentas de desenvolvedor (carregar escudos) só aparecem com #dev na URL ou a chave prancheta.dev
   const DEV = (() => { try { return location.hash === '#dev' || localStorage.getItem('prancheta.dev') === '1'; } catch (e) { return location.hash === '#dev'; } })();
-  const U = { view: 'central', sheet: null, settings: { sound: true }, onb: { step: 1, club: null, persona: 'motivador', name: '' }, mkt: { tab: 'buy', pos: '', young: false, fit: true, offer: 0, resp: null }, match: null, ms: null, post: null, confirmNew: false, auctionTimer: null, liga: null, boot: 'jogo', conta: { modo: 'entrar', erro: '', email: '', ocupado: false }, sync: { estado: 'ocioso', em: 0 } };
+  const U = { view: 'central', sheet: null, settings: { sound: true }, onb: { step: 1, club: null, persona: 'motivador', name: '' }, mkt: { tab: 'buy', pos: '', young: false, fit: true, offer: 0, resp: null }, match: null, ms: null, post: null, confirmNew: false, auctionTimer: null, liga: null, boot: 'jogo', conta: { modo: 'entrar', erro: '', email: '', ocupado: false }, sync: { estado: 'ocioso', em: 0 }, cupom: { texto: '', codigo: '', parceiro: '', erro: '', ocupado: false } };
   const app = document.getElementById('app');
 
   // ---------- persistencia (conveniencia local; o jogo funciona sem ela) ----------
@@ -3979,7 +3989,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       else { subirAgora(); }
     } else if (S) { subirAgora(); }
     // passe: o servidor e a fonte da verdade de quem pagou
-    try { const pl = await Nuvem.meuPlano(); if (pl && pl.passe && S && !G.temPasse(S)) { G.ativarPasse(S, 'passe'); save(); } } catch (e) { /* ok */ }
+    try { const pl = await Nuvem.meuPlano(); if (pl && pl.passe && S && !G.temPasse(S)) { G.ativarPasse(S, 'passe'); save(); } else if (pl && !pl._off && !pl.passe && S && G.temPasse(S)) { S.passe = null; save(); } } catch (e) { /* ok */ }
     U.boot = 'jogo'; render(); window.scrollTo(0, 0);
     try { const pago = new URLSearchParams(location.search).get('pago'); if (pago) { history.replaceState(null, '', location.pathname); if (pago === '1') conferirPasseVolta(0); else if (pago === 'falhou') toast('Pagamento não concluído. Você pode tentar de novo quando quiser.', 'bad', 4500); } } catch (e) { /* ok */ }
   }
@@ -5497,13 +5507,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       <ul class="why" style="margin:0 0 10px">${pl.itens.map(i => `<li><span>${esc(i)}</span><span>${IC.check}</span></li>`).join('')}</ul>
       <button class="btn ${destaque ? 'gold' : ''} block" data-act="comprarPasse" data-k="${pl.id}">${pl.tipo === 'uma vez' ? 'Quero o passe' : 'Quero o mensal'}</button></div>`;
   }
+  // Cupom lembrado do link de parceiro (?ref=CODIGO), preenchido sozinho.
+  const REF_KEY = 'prancheta.ref';
+  function refSalvo() { try { return (localStorage.getItem(REF_KEY) || '').toUpperCase(); } catch (e) { return ''; } }
+  function guardarRef() {
+    try {
+      const r = new URLSearchParams(location.search).get('ref');
+      if (r && /^[A-Za-z0-9-]{3,24}$/.test(r)) { localStorage.setItem(REF_KEY, r.toUpperCase().replace(/[^A-Z0-9]/g, '')); history.replaceState(null, '', location.pathname); }
+    } catch (e) { /* ok */ }
+  }
+  function cupomBox() {
+    const c = U.cupom; const texto = c.texto || refSalvo();
+    if (c.codigo) return `<div class="notice good row between" style="margin-bottom:12px;gap:8px"><span><b>Cupom ${esc(c.codigo)}</b> de ${esc(c.parceiro)} aplicado.</span><button class="btn ghost" data-act="cupomTirar" style="padding:4px 10px">Tirar</button></div>`;
+    return `<div class="stack" style="gap:6px;margin-bottom:12px"><span class="eyebrow">Tem um cupom de criador?</span>
+      <div class="row" style="gap:8px"><input id="cupom-passe" class="txt" style="flex:1;min-width:0" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Ex.: JOAOFC" maxlength="24" value="${esc(texto)}"><button class="btn" data-act="cupomAplicar" ${c.ocupado ? 'disabled' : ''}>${c.ocupado ? '...' : 'Aplicar'}</button></div>
+      ${c.erro ? `<span class="tiny" style="color:var(--ruim)">${esc(c.erro)}</span>` : '<span class="tiny muted">O cupom não muda o preço: ele diz quem te trouxe, e o criador ganha uma parte.</span>'}</div>`;
+  }
   function sheetPasse() {
     const pi = G.passeInfo(S); const P = pi.precos;
     return `<div class="row between nowrap" style="margin-bottom:12px;gap:10px"><h2 class="disp sheet-t" style="text-transform:uppercase;line-height:1;flex:1;min-width:0">Passe de Técnico</h2><button class="btn" style="flex:none;white-space:nowrap" data-act="closeSheet">Agora não</button></div>
       <p style="margin:0 0 4px;font-size:17px">${pi.naHora ? 'Você fechou o primeiro turno. Daqui para a frente o jogo pede o passe.' : 'O primeiro turno é de graça. Depois dele, o passe libera o resto.'}</p>
       <p class="small muted" style="margin:0 0 14px">O que você já jogou fica salvo. Estadual e primeiro turno são de graça para sempre, em qualquer carreira. Pagamento único, não é assinatura.</p>
+      ${cupomBox()}
       <div class="stack" style="gap:12px">${planoBox(P.passe, true)}</div>
-      <label class="stack" style="gap:6px;margin-top:12px"><span class="eyebrow">Tem um cupom?</span><input id="cupom-passe" class="txt" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="Cupom do criador (opcional)" maxlength="40"></label>
       <p class="tiny muted" style="margin:12px 0 0">Pagamento único e seguro pelo Mercado Pago. Cartão, Pix ou saldo. O que você já jogou fica salvo, e o passe vale em todas as suas carreiras.</p>`;
   }
   function passeCard() {
@@ -6366,11 +6392,24 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     ticket: el => { G.infra(S).ticket = +el.dataset.v; save(); render(); },
     verba: () => { U.sheet = { type: 'verba' }; renderSheet(); },
     verPasse: () => { U.sheet = { type: 'passe' }; renderSheet(); },
+    cupomAplicar: async () => {
+      const el = document.getElementById('cupom-passe'); const txt = (el ? el.value : '') || '';
+      const cod = txt.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!cod) { U.cupom = { texto: '', codigo: '', parceiro: '', erro: 'Digite o cupom antes de aplicar.', ocupado: false }; renderSheet(); return; }
+      U.cupom = { texto: txt, codigo: '', parceiro: '', erro: '', ocupado: true }; renderSheet();
+      let r = null; try { r = await Nuvem.validarCupom(cod); } catch (e) { r = null; }
+      if (r && r.ok) { U.cupom = { texto: txt, codigo: r.codigo, parceiro: r.parceiro, erro: '', ocupado: false }; try { localStorage.setItem(REF_KEY, r.codigo); } catch (e) { /* ok */ } beep(880, 0, 0.1, 'triangle', 0.05); }
+      else U.cupom = { texto: txt, codigo: '', parceiro: '', erro: (r && r.erro) || 'Cupom não encontrado. Confira com quem te passou.', ocupado: false };
+      renderSheet();
+    },
+    cupomTirar: () => { U.cupom = { texto: '', codigo: '', parceiro: '', erro: '', ocupado: false }; try { localStorage.removeItem(REF_KEY); } catch (e) { /* ok */ } renderSheet(); },
     comprarPasse: async () => {
       if (!logado()) { toast('Entre na conta para comprar o passe.', 'bad', 4000); return; }
-      const cupom = (document.getElementById('cupom-passe') || {}).value || '';
+      // Cupom digitado e nao aplicado: valida antes de cobrar, para nao perder a atribuicao.
+      const el = document.getElementById('cupom-passe'); const solto = el ? el.value.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+      if (!U.cupom.codigo && solto) { await A.cupomAplicar(); if (!U.cupom.codigo) return; }
       toast('Abrindo o pagamento seguro...', 'gold');
-      let r = null; try { r = await Nuvem.criarPagamento(cupom); } catch (e) { r = null; }
+      let r = null; try { r = await Nuvem.criarPagamento(U.cupom.codigo); } catch (e) { r = null; }
       if (r && r.ok && r.url) { location.href = r.url; }
       else { toast((r && r.erro) || 'Não deu para abrir o pagamento. Tente de novo.', 'bad', 4500); }
     },
@@ -6434,6 +6473,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     loadCrests();
     if (data && data.S) { S = G.migrate(data.S); if (data.settings) U.settings = data.settings; } else load();
     // vindo do site com um clube escolhido (/jogar/?clube=CRU): já abre no passo do técnico.
+    guardarRef();
     // Só vale quando não há carreira salva, para não atropelar quem já está jogando.
     if (!S) try {
       const alvo = (new URLSearchParams(location.search).get('clube') || '').toUpperCase();

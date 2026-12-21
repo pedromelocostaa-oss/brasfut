@@ -5,6 +5,17 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 const MP_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const svc = { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, "Content-Type": "application/json" };
+// Cupom so vale se existir e estiver ativo na tabela. Texto solto nao e atribuido a ninguem.
+const normaliza = (c: unknown) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
+async function cupomValido(c: string): Promise<{ codigo: string; parceiro: string } | null> {
+  if (!c) return null;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/cupons?select=codigo,parceiro&ativo=is.true&codigo=eq.${encodeURIComponent(c)}`, { headers: svc });
+  if (!r.ok) return null;
+  const arr = await r.json().catch(() => []);
+  return arr && arr[0] ? arr[0] : null;
+}
 const SITE = "https://prancheta-fc-one.vercel.app";
 const PRECO = 59.0; // R$ 59,00
 
@@ -29,7 +40,10 @@ Deno.serve(async (req) => {
   if (!uid) return json({ erro: "nao_logado" }, 401);
 
   const body = await req.json().catch(() => ({}));
-  const cupom = (String(body.cupom || "").trim().slice(0, 40)) || null;
+  const pedido = normaliza(body.cupom);
+  const valido = await cupomValido(pedido);
+  if (pedido && !valido) return json({ erro: "cupom_invalido" }, 400);
+  const cupom = valido ? valido.codigo : null;
 
   const pref = {
     items: [{ title: "Passe de Tecnico - Prancheta FC", quantity: 1, unit_price: PRECO, currency_id: "BRL" }],
@@ -54,5 +68,12 @@ Deno.serve(async (req) => {
   const data = await mp.json().catch(() => ({}));
   if (!mp.ok) return json({ erro: "mercado_pago", detalhe: data }, 502);
 
-  return json({ ok: true, init_point: data.init_point, sandbox_init_point: data.sandbox_init_point, id: data.id });
+  // Atribuicao gravada antes de sair para o pagamento: nao depende do webhook chegar.
+  await fetch(`${SUPABASE_URL}/rest/v1/checkouts?on_conflict=pref_id`, {
+    method: "POST",
+    headers: { ...svc, Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ pref_id: String(data.id), user_id: uid, cupom, valor: Math.round(PRECO * 100) }),
+  }).catch(() => {});
+
+  return json({ ok: true, init_point: data.init_point, sandbox_init_point: data.sandbox_init_point, id: data.id, cupom, parceiro: valido ? valido.parceiro : null });
 });
