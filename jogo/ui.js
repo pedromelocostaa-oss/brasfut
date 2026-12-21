@@ -37,7 +37,7 @@
     const cls = e === 'erro' ? 'erro' : e === 'salvando' ? 'ativo' : 'ok';
     return `<span id="sync-pill" class="sync-pill ${cls}" ${tipA('Sua carreira fica salva na sua conta. Entre com o mesmo email em outro aparelho para continuar de onde parou.')}>${NUVEM_SVG}<span class="hide-sm">${txt}</span></span>`;
   }
-  function resumoSave() { try { const c = club(me()); return `${c ? c.name : ''}${c ? ' · ' + (DIVN[c.div] || '') : ''} · ${G.position(S)}º · ${S.year}`; } catch (e) { return ''; } }
+  function resumoSave() { try { const c = club(me()); return `${c ? c.name : ''}${c ? ' · ' + (DIVN[c.div] || '') : ''}${posTexto() ? ' · ' + posTexto() : ''} · ${S.year}`; } catch (e) { return ''; } }
   function agendaSync() { if (!logado() || !S) return; clearTimeout(syncT); syncT = setTimeout(subirAgora, 2500); }
   async function subirAgora() {
     if (!logado() || !S) return;
@@ -72,6 +72,11 @@
   }
 
   // ---------- utilidades ----------
+  // Posicao na liga so existe depois do primeiro jogo dela; antes disso a ordem e alfabetica e nao diz nada.
+  function ligaComecou() { const k = G.leagueKey(S); const r = k && S.comp && S.comp.tables[k] ? S.comp.tables[k][me()] : null; return !!(r && r.j > 0); }
+  function posTexto() { return ligaComecou() ? G.position(S) + 'º' : null; }
+  // Um rotulo so para a confianca da diretoria, usado na Central, no Clube e no pos-jogo.
+  const cargoRotulo = conf => conf >= 70 ? ['Cargo firme', 'good'] : conf >= 45 ? ['Cargo estável', 'gold'] : conf >= 25 ? ['Sob pressão', 'warn'] : ['Beira da demissão', 'bad'];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = v => G.fmt(v);
   const me = () => S.coach.club;
@@ -130,6 +135,8 @@
   const tipA = txt => `data-tip="${esc(txt)}"`;
   let tipEl = null, tipT = null, tipFor = null, tipPend = null;
   function showTip(a) {
+    // Balao so com mouse de verdade: no toque ele ficava aberto cobrindo a tela.
+    if (!canHover()) return;
     const txt = a.getAttribute('data-tip'); if (!txt || !document.body.contains(a)) return;
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tipbox'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl); }
     const t = tipEl; t.textContent = txt; tipFor = a;
@@ -223,8 +230,8 @@
     if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = document.createElement('div'); box.className = 'confetti';
     const cols = [club(me()).c1, club(me()).c2, getComputedStyle(document.documentElement).getPropertyValue('--ouro').trim() || '#E8B400', '#2350C8'];
-    for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.style.left = Math.random() * 100 + '%'; c.style.background = cols[i % cols.length]; c.style.animationDuration = (1.6 + Math.random() * 1.6) + 's'; c.style.animationDelay = Math.random() * 0.4 + 's'; c.style.opacity = 0.9; box.appendChild(c); }
-    document.body.appendChild(box); setTimeout(() => box.remove(), 3800);
+    for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.style.left = Math.random() * 100 + '%'; c.style.background = cols[i % cols.length]; c.style.animationDuration = (1.2 + Math.random() * 1.0) + 's'; c.style.animationDelay = Math.random() * 0.3 + 's'; c.style.opacity = 0.9; box.appendChild(c); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 2600);
   }
   let AC = null;
   function audio() { if (!U.settings.sound) return null; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); return AC; } catch (e) { return null; } }
@@ -568,9 +575,12 @@
     return '<span><b style="color:var(--verde)">1º e 2º</b>: decidem o título em jogo único, na casa do 1º</span>';
   }
   function tableCard(key, title, opts = {}) {
-    const t = G.sortedTable(S, key); if (!t.length) return '';
+    let t = G.sortedTable(S, key); if (!t.length) return '';
     const n = t.length;
-    const rows = t.map(r => `<tr class="${r.id === me() ? 'me' : ''} ${zoneOf(key, r.pos, n)}"><td class="pos">${r.pos}</td><td><span class="cl">${badge(r.id, 'sm')}${esc(club(r.id).name)}</span></td><td class="pts">${r.p}</td><td>${r.j}</td><td class="hide-sm">${r.v}</td><td class="hide-sm">${r.e}</td><td class="hide-sm">${r.d}</td><td>${r.gp - r.gc > 0 ? '+' : ''}${r.gp - r.gc}</td><td class="hide-sm"><span class="form">${r.form.map(f => `<i class="${f}" title="${f}"></i>`).join('')}</span></td></tr>`).join('');
+    // Antes da primeira rodada a ordem por sigla parecia classificacao. Agora: ordem alfabetica, sem posicao nem zona.
+    const zero = t.every(r => r.j === 0);
+    if (zero) t = t.slice().sort((a, b) => club(a.id).name.localeCompare(club(b.id).name, 'pt-BR'));
+    const rows = t.map(r => `<tr class="${r.id === me() ? 'me' : ''} ${zero ? '' : zoneOf(key, r.pos, n)}"><td class="pos">${zero ? '–' : r.pos}</td><td><span class="cl">${badge(r.id, 'sm')}${esc(club(r.id).name)}</span></td><td class="pts">${r.p}</td><td>${r.j}</td><td class="hide-sm">${r.v}</td><td class="hide-sm">${r.e}</td><td class="hide-sm">${r.d}</td><td>${r.gp - r.gc > 0 ? '+' : ''}${r.gp - r.gc}</td><td class="hide-sm"><span class="form">${r.form.map(f => `<i class="${f}" title="${f}"></i>`).join('')}</span></td></tr>`).join('');
     return `<section class="card"><div class="head"><h2>${esc(title || keyName(key))}${opts.tip === false ? '' : hint('P pontos, J jogos, V vitórias, E empates, D derrotas, SG saldo de gols. Desempate: vitórias, saldo e gols marcados. Forma: últimos resultados.')}</h2>${opts.right || ''}</div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Clube</th><th>P</th><th>J</th><th class="hide-sm">V</th><th class="hide-sm">E</th><th class="hide-sm">D</th><th>SG</th><th class="hide-sm">Forma</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="row tiny muted" style="margin-top:10px">${legendOf(key)}</div></section>`;
@@ -704,7 +714,7 @@
     const lv = S.coach.level, xp = S.coach.xp; const cur = G.LEVELS[lv - 1] || 0, nxt = G.LEVELS[lv] || cur + 1000;
     const pctXp = Math.min(100, (xp - cur) / (nxt - cur) * 100);
     const lic = (G.LIC[S.coach.lic || 'B'] || { name: '' }).name;
-    const cargo = conf >= 70 ? ['Cargo firme', 'good'] : conf >= 45 ? ['Cargo estável', 'gold'] : conf >= 25 ? ['Sob pressão', 'warn'] : ['Beira da demissão', 'bad'];
+    const cargo = cargoRotulo(conf);
     return `<section class="card coachcard">
       <div class="coachtop">
         <div class="ct-club"><div class="ct-crest">${badge(me(), 'lg')}</div><div class="ct-name"><b>${esc(c.name)}</b><span>${DIVN[c.div]} · ${esc(c.uf || '')}</span></div>
@@ -712,7 +722,7 @@
         <div class="ct-who">${esc(S.coach.name)} <span>· ${pers.label}${lic ? ' · ' + lic : ''}</span></div>
         <div class="ct-cargo"><span class="tag ${cargo[1]}">${cargo[0]}</span><b class="num">${conf}%</b></div>
         <div class="ct-bar"><i style="width:${conf}%"></i></div>
-        <div class="ct-meta">Meta: ${esc(S.board.target.label)}. Hoje ${G.position(S)}º ${c.div === 'D' ? 'no grupo' : 'na ' + DIVN[c.div]}.</div>
+        <div class="ct-meta">Meta: ${esc(S.board.target.label)}. ${posTexto() ? `Hoje ${posTexto()} ${c.div === 'D' ? 'no grupo' : 'na ' + DIVN[c.div]}.` : `A ${c.div === 'D' ? 'fase de grupos' : DIVN[c.div]} ainda não começou.`}</div>
       </div>
       <div class="ct-humor">
         <div class="hcell" ${tipA(CONF_TIP)}><div class="l">Diretoria</div><div class="n num">${conf}</div><div class="tk"><i style="width:${conf}%"></i></div></div>
@@ -728,15 +738,14 @@
 
   // Campanha na carreira: cartel de vitorias, empates e derrotas da temporada.
   function campanhaCard() {
-    const res = (S.results || []).filter(g => (g.h === me() || g.a === me()));
-    let v = 0, e = 0, d = 0, gf = 0, ga = 0;
-    res.forEach(g => { if (typeof g.gh !== 'number' || typeof g.ga !== 'number') return; const meu = g.h === me() ? g.gh : g.ga, outro = g.h === me() ? g.ga : g.gh; gf += meu; ga += outro; if (meu > outro) v++; else if (meu === outro) e++; else d++; });
-    const tot = v + e + d;
+    const c = S.camp && S.camp.y === S.year ? S.camp : { v: 0, e: 0, d: 0, gf: 0, ga: 0 };
+    const t = S.campTot || c; const tot = c.v + c.e + c.d; const totC = t.v + t.e + t.d;
     const body = tot === 0
-      ? `<p class="small muted" style="margin:0">Nenhum jogo ainda. Vitórias, empates e derrotas aparecem aqui depois da primeira partida.</p>`
-      : `<div class="ved"><div class="v"><b class="num">${v}</b><span>V</span></div><div class="e"><b class="num">${e}</b><span>E</span></div><div class="d"><b class="num">${d}</b><span>D</span></div></div>
-         <p class="tiny muted" style="margin:8px 0 0">${tot} ${plural(tot, 'jogo', 'jogos')} · ${gf} ${plural(gf, 'gol feito', 'gols feitos')}, ${ga} ${plural(ga, 'sofrido', 'sofridos')}.</p>`;
-    return `<section class="card pad"><h3 class="t3">Campanha na carreira</h3>${body}</section>`;
+      ? `<p class="small muted" style="margin:0">Nenhum jogo em ${S.year} ainda. Vitórias, empates e derrotas aparecem aqui depois da primeira partida.</p>`
+      : `<div class="ved"><div class="v"><b class="num">${c.v}</b><span>V</span></div><div class="e"><b class="num">${c.e}</b><span>E</span></div><div class="d"><b class="num">${c.d}</b><span>D</span></div></div>
+         <p class="tiny muted" style="margin:8px 0 0">${tot} ${plural(tot, 'jogo', 'jogos')} · ${c.gf} ${plural(c.gf, 'gol feito', 'gols feitos')}, ${c.ga} ${plural(c.ga, 'sofrido', 'sofridos')}. Aproveitamento ${Math.round((c.v * 3 + c.e) / (tot * 3) * 100)}%.</p>`;
+    const carreira = totC > tot ? `<p class="tiny muted" style="margin:6px 0 0">Na carreira: ${totC} ${plural(totC, 'jogo', 'jogos')}, ${t.v}V ${t.e}E ${t.d}D.</p>` : '';
+    return `<section class="card pad"><h3 class="t3">Campanha em ${S.year}</h3>${body}${carreira}</section>`;
   }
 
   // Temporada: quantas competicoes o clube disputa.
@@ -1662,12 +1671,13 @@
       const cw = G.crowd(S, me(), null);
       body = `<div class="grid g2">
         <div class="stack">${financasResumo()}${bichoCard()}</div>
-        <section class="card"><div class="head"><h2>Diretoria${hint(CONF_TIP)}</h2><span class="tag ${S.board.conf < 30 ? 'bad' : 'good'}">${S.board.conf < 30 ? 'Cargo em risco' : 'Cargo estável'}</span></div>
+        <section class="card"><div class="head"><h2>Diretoria${hint(CONF_TIP)}</h2>${(c => `<span class="tag ${c[1]}">${c[0]}</span>`)(cargoRotulo(S.board.conf))}</div>
           <div class="meter ${S.board.conf < 30 ? 'warn' : ''}"><div class="lbl">Confiança</div><div class="v num">${Math.round(S.board.conf)}</div><div class="bar"><i style="width:${S.board.conf}%"></i></div></div>
           ${(() => {
             const pos = G.position(S), alvo = S.board.target.pos;
             const onde = c.div === 'D' ? 'no grupo' : 'na ' + DIVN[c.div];
             const dentro = pos <= alvo;
+            if (!ligaComecou()) return `<div class="meta-linha"><b>Meta:</b><span>${S.board.target.label}</span><span style="flex:1"></span><span class="tag">liga ainda não começou</span></div>`;
             return `<div class="meta-linha"><b>Meta:</b><span>${S.board.target.label}</span><span style="flex:1"></span><b class="num">Hoje: ${pos}º ${onde}</b><span class="tag ${dentro ? 'good' : 'bad'}">${dentro ? 'dentro da meta' : 'fora da meta'}</span></div>`;
           })()}
           <div class="eyebrow" style="margin-top:16px">O que mexe na confiança</div>
@@ -2153,7 +2163,7 @@
       <section class="card"><div class="head"><h2>Notas do time${hint('Nota de cada jogador na partida, de 4 a 10. Verde: 7 ou mais. Vermelho: abaixo de 6.')}</h2></div><div class="row" style="gap:6px">${r.myRatings.slice(0, 14).map(p => `<span class="chip" style="cursor:default">${esc(shortN(p.n))} <b class="${p.r >= 7 ? 'pos-c' : p.r < 6 ? 'neg-c' : ''}">${p.r.toFixed(1)}</b></span>`).join('')}</div></section>
       <div class="grid g2">
         <section class="card"><div class="head"><h2>Caixa${hint('O que entrou e saiu do caixa nesta data. Folha, cota de TV e patrocínio só caem na virada do mês.')}</h2>${r.payday ? `<span class="tag gold">Fechamento de ${esc(r.payday)}</span>` : ''}</div><div class="fin">${r.payday ? `<span>Cota de TV</span><b class="num pos-c">+${fmt(fin.tv || 0)}</b>` : '<span class="muted" style="grid-column:1/-1">Fora da virada do mês só entra a bilheteria e o que a loja vende. A folha e a cota de TV caem no último jogo do mês.</span>'}${fin.sponsor ? `<span>Patrocínio · ${esc(r.sponsorName || '')}</span><b class="num pos-c">+${fmt(fin.sponsor)}</b>` : ''}${fin.winBonus ? `<span>Bônus por vitória</span><b class="num pos-c">+${fmt(fin.winBonus)}</b>` : ''}${r.payday ? `<span>Folha salarial</span><b class="num neg-c">${fmt(fin.wage || 0)}</b>` : ''}${fin.gate ? `<span>Bilheteria · ${(r.attendance || 0).toLocaleString('pt-BR')} pessoas${r.fill != null ? ` (${Math.round(r.fill * 100)}%)` : ''}</span><b class="num pos-c">+${fmt(fin.gate)}</b>` : ''}${fin.bonus ? `<span>Bônus dos objetivos</span><b class="num pos-c">+${fmt(fin.bonus)}</b>` : ''}${fin.loja ? `<span>Loja · lucro das camisas</span><b class="num pos-c">+${fmt(fin.loja)}</b>` : ''}${fin.bicho ? `<span>Bicho para o elenco${hint('Prêmio que os jogadores recebem por vitória (6% da folha mensal) ou empate (2,5%), como no futebol brasileiro. Quanto mais o time ganha, mais paga.')}</span><b class="num neg-c">${fmt(fin.bicho)}</b>` : ''}${fin.maint ? `<span>Manutenção da estrutura</span><b class="num neg-c">${fmt(fin.maint)}</b>` : ''}${r.cupQuota ? `<span>Cota da Copa do Brasil</span><b class="num pos-c">+${fmt(r.cupQuota)}</b>` : ''}${r.contPrize ? `<span>Prêmio da CONMEBOL${hint('Valores da CONMEBOL 2026 em dólar, convertidos a R$ 5,30 (câmbio fixo do jogo): cota por jogo em casa e por vitória na fase de grupos, prêmio por fase alcançada e pela final.')}</span><b class="num pos-c">+${fmt(r.contPrize)}</b>` : ''}<span class="tot">Saldo da data</span><b class="tot num ${total < 0 ? 'neg-c' : 'pos-c'}">${total < 0 ? '' : '+'}${fmt(total)}</b></div></section>
-        <section class="card"><div class="head"><h2>Diretoria${hint('Variação da confiança neste jogo: o resultado comparado com o esperado pela força dos times e pelo mando, mais o ajuste por estar dentro ou longe da meta.')}</h2><span class="tag ${S.board.conf < 30 ? 'bad' : 'good'}">${S.board.conf < 30 ? 'Cargo em risco' : 'Cargo estável'}</span></div>
+        <section class="card"><div class="head"><h2>Diretoria${hint('Variação da confiança neste jogo: o resultado comparado com o esperado pela força dos times e pelo mando, mais o ajuste por estar dentro ou longe da meta.')}</h2>${(c => `<span class="tag ${c[1]}">${c[0]}</span>`)(cargoRotulo(S.board.conf))}</div>
           <div class="meter ${S.board.conf < 30 ? 'warn' : ''}"><div class="lbl">Confiança</div><div class="v num">${Math.round(S.board.conf)}<span class="${r.conf >= 0 ? 'pos-c' : 'neg-c'}" style="font-size:15px;margin-left:6px">${r.conf >= 0 ? '+' : ''}${r.conf}</span></div><div class="bar"><i style="width:${Math.max(0, Math.min(100, S.board.conf))}%"></i></div></div>
           ${r.compKey && G.position(S, me(), r.compKey) ? `<div class="row between" style="margin-top:12px"><span class="small muted">Posição · ${esc(keyName(r.compKey))}</span><b class="disp" style="font-size:24px">${G.position(S, me(), r.compKey)}º</b></div>` : ""}
           <p class="small muted" style="margin:8px 0 0">Meta: ${S.board.target.label}.</p>${r.offers ? `<div class="notice info small" style="margin-top:8px">${r.offers} ${plural(r.offers, 'nova proposta', 'novas propostas')} por jogadores seus.</div>` : ''}</section>
@@ -2189,6 +2199,10 @@
       if (U.boot === 'conta') { app.innerHTML = vConta(); const foco = document.getElementById('conta-email'); if (foco && !U.conta.email) try { foco.focus(); } catch (_) { } return; }
       if (U.boot === 'splash') { app.innerHTML = vSplash(); return; }
       if (!S) { app.innerHTML = vOnboarding(); return; }
+      // Troca de tela leva junto confete e avisos da tela anterior: nada atravessa para a partida.
+      const tela = U.view + (U.match ? ':jogo' : '') + (U.post ? ':pos' : '');
+      if (U._tela && U._tela !== tela) { document.querySelectorAll('.confetti').forEach(x => x.remove()); const tb = document.getElementById('toasts'); if (tb) tb.innerHTML = ''; }
+      U._tela = tela;
       app.innerHTML = shell(content());
       if (U.view === 'match' && U.match) updateMatchUI([]);
       renderSheet();

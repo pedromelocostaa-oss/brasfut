@@ -641,6 +641,10 @@
       obj = checkObjectives(st, { gf, ga, home: fx.home, xiPlayers: userMatch.startXI || startXI, subs: meSide.subs });
       report.objectives = st.objectives.map(o => ({ ...o })); report.objBonus = obj.bonus;
       res = gf > ga ? 'V' : gf < ga ? 'D' : 'E';
+      // Campanha: soma na temporada e na carreira inteira (st.results guarda so a ultima rodada).
+      if (!st.camp || st.camp.y !== st.year) st.camp = { y: st.year, v: 0, e: 0, d: 0, gf: 0, ga: 0 };
+      if (!st.campTot) st.campTot = { v: 0, e: 0, d: 0, gf: 0, ga: 0 };
+      [st.camp, st.campTot].forEach(c => { c[res === 'V' ? 'v' : res === 'E' ? 'e' : 'd']++; c.gf += gf; c.ga += ga; });
       xp = Math.round(((res === 'V' ? 30 : res === 'E' ? 12 : 5) + obj.done.length * 20) * xpMult(st));
       st.morale = Math.max(20, Math.min(92, st.morale + (res === 'V' ? 8 : res === 'E' ? 1 : -7 * (course(st, 'grupo') ? 0.7 : 1)))); st.morale += (55 - st.morale) * 0.08;
       // bicho: prêmio generoso levanta a moral, bicho curto esfria o grupo
@@ -776,7 +780,13 @@
     return report;
   }
   // semana sem jogo do usuário
-  function simWeek(st) { return finishRound(st, null); }
+  // Sem partida do usuario na data, so avanca. Com partida, joga com a escalacao padrao:
+  // pular nunca pode virar W.O. (antes o jogo do usuario simplesmente nao acontecia).
+  function simWeek(st) {
+    const m = userFixture(st) ? prepareUserMatch(st) : null;
+    if (m) E.playFull(m);
+    return finishRound(st, m);
+  }
 
   // copas continentais: sorteio de cada fase, prêmio de quem avança e prêmio da final
   function contStage(st, before) {
