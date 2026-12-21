@@ -366,6 +366,7 @@ table.tbl .pts { font-family: var(--f-display); font-weight: 900; font-size: 19p
 .controls .btn { min-height: 44px; padding: 8px 12px; white-space: nowrap; }
 .shell.focus .nav { display: none; }
 .shell.focus { padding-bottom: 0; }
+.controls .mexer { flex: 1; max-width: 320px; }
 .shell.focus .controls { bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
 @media (min-width: 640px) { .shell.focus { grid-template-columns: 1fr; } .shell.focus .content { grid-column: 1; } }
 @media (max-width: 560px) { .score .t span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .score .g { font-size: 48px; min-width: 0; } .controls { gap: 6px; padding: 6px; } .controls .btn { padding: 8px 10px; } .seg button { min-width: 36px; } }

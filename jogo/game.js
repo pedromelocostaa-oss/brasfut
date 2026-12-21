@@ -177,6 +177,8 @@
     return Math.round(w);
   }
   function strength(st, clubId) { return E.teamStrength(squadOf(st, clubId)); }
+  // n-esima data de fim de semana a partir da atual (curso e obra andam so nelas)
+  function fdsAdiante(st, n) { let k = 0; for (let w = st.round; w < WEEKS; w++) if (!isMid(w) && ++k >= n) return w; return WEEKS - 1; }
   function windowOpen(w) { return WINDOWS.some(([a, b]) => w >= a && w <= b); }
   function windowInfo(w) {
     for (const [a, b] of WINDOWS) { if (w >= a && w <= b) return { open: true, closesIn: C.weekNo(b) - C.weekNo(w) + 1 }; if (w < a) return { open: false, opensIn: C.weekNo(a) - C.weekNo(w) }; }
@@ -941,7 +943,7 @@
     const T = buyTerms(st, pid, t); if (!T.ok) return { ok: false, msg: T.blocked || (!T.club.ok ? T.club.txt : `${T.p.n} não topa vir (${T.it.score}/100).`) };
     const p = T.p; transfer(st, p, st.coach.club, T.fee, T.wage); if (T.luvasV) money(st, 'buy', -T.luvasV, `Luvas de ${p.n}`); p.contract = 3;
     if ((t.valor || 0) < 0) unlockAch(st, 'dealer');
-    return { ok: true, msg: `${p.n} é do ${st.clubs[st.coach.club].name}! ${fmt(T.total)}${T.luvasV ? ` (com ${fmt(T.luvasV)} de luvas)` : ''}, salário de ${fmt(T.wage)} por semana, contrato de 3 anos.` };
+    return { ok: true, msg: `${p.n} é do ${st.clubs[st.coach.club].name}! ${fmt(T.total)}${T.luvasV ? ` (com ${fmt(T.luvasV)} de luvas)` : ''}, salário de ${fmt(T.wage)} por mês, contrato de 3 anos.` };
   }
   // termos de empréstimo: quanto do salário você paga (50/100 %), com ou sem obrigação de compra (pelo pedido)
   function loanTerms(st, pid, t = {}) {
@@ -973,7 +975,7 @@
     if (st.rosters[meId].length >= SQUAD_MAX) return { status: 'blocked', msg: `Elenco cheio (${SQUAD_MAX}). Venda ou empreste alguém antes.` };
     const wage = Math.round((o.wage || p.wage) / 1000) * 1000;
     const myWage = o.type === 'loan' ? Math.round(wage * (o.share ?? 1) / 1000) * 1000 : wage;
-    if (myWage > wageRoom(st)) return { status: 'blocked', msg: `O salário (${fmt(myWage)} por semana para você) estoura o teto da folha em ${fmt(myWage - wageRoom(st))}.` };
+    if (myWage > wageRoom(st)) return { status: 'blocked', msg: `O salário (${fmt(myWage)} por mês para você) estoura o teto da folha em ${fmt(myWage - wageRoom(st))}.` };
     const upfront = o.type === 'loan' ? loanFee(p) : o.fee;
     if (upfront > me.cash) return { status: 'blocked', msg: 'Caixa insuficiente para essa proposta.' };
     const neg = st.market.neg[pid] || (st.market.neg[pid] = { tries: 0, window: windowKey(st) });
@@ -1001,7 +1003,7 @@
     delete st.market.neg[pid];
     if (o.type === 'buy') {
       transfer(st, p, meId, o.fee, wage); if (o.fee <= A.ask * 0.9) unlockAch(st, 'dealer');
-      return { status: 'accepted', msg: `Fechado! ${p.n} é do ${me.name} por ${fmt(o.fee)}, com salário de ${fmt(wage)} por semana.` };
+      return { status: 'accepted', msg: `Fechado! ${p.n} é do ${me.name} por ${fmt(o.fee)}, com salário de ${fmt(wage)} por mês.` };
     }
     loanMove(st, p, meId, { share: o.share ?? 1, obligation: !!o.obligation, buyFee: o.obligation ? o.buyFee : null, fee: loanFee(p), wage });
     return { status: 'accepted', msg: `Empréstimo fechado: ${p.n} joga pelo ${me.name} até o fim de ${st.year}.${o.obligation ? ` Compra obrigatória de ${fmt(o.buyFee)} no fim do empréstimo.` : ''}` };
@@ -1134,7 +1136,7 @@
     }
     if (action === 'refuse') {
       drop(); let msg = 'Proposta recusada.';
-      if (o.type === 'buy' && o.wants) { p.unhappy = 8; msg = `Proposta recusada. ${p.n} queria ir para o ${buyer.name} e fica insatisfeito: rende menos por 8 semanas.`; pushNews(st, 'club', `${p.n} fica insatisfeito por não ir ao ${buyer.name}.`); }
+      if (o.type === 'buy' && o.wants) { p.unhappy = 8; msg = `Proposta recusada. ${p.n} queria ir para o ${buyer.name} e fica insatisfeito: rende menos nas próximas 8 rodadas de fim de semana.`; pushNews(st, 'club', `${p.n} fica insatisfeito por não ir ao ${buyer.name}.`); }
       return { ok: true, msg };
     }
     // contraproposta (só compra): o comprador tem um teto escondido
@@ -1295,7 +1297,7 @@
     if (st.clubs[st.coach.club].cash < o.price) return { ok: false, msg: 'Caixa insuficiente.' };
     money(st, 'curso', -o.price, `Curso do técnico: ${o.name}`);
     st.coach.study = { k, kind: o.kind, name: o.name, left: o.weeks, total: o.weeks };
-    pushNews(st, 'club', `${st.coach.name} começa o curso: ${o.name}. Termina em ${o.weeks} semanas.`);
+    pushNews(st, 'club', `${st.coach.name} começa o curso: ${o.name}. Termina em ${C.dateLabel(st.year, Math.min(WEEKS - 1, fdsAdiante(st, o.weeks)), true)}.`);
     return { ok: true, o };
   }
 
@@ -1425,8 +1427,8 @@
     const k = rng.weighted(pool, x => x[1])[0];
     const pick = arr => arr[Math.floor(rng() * arr.length)];
     let ev = null;
-    if (k === 'aumento') { const p = star; const add = Math.round(p.wage * 0.2 / 1000) * 1000; ev = { k, pid: p.id, title: `${p.n} pede aumento`, txt: `${p.n} (${p.ovr}) quer 20% a mais de salário: +${fmt(add)} por semana.`, opts: [
-      { l: 'Dar o aumento', eff: { moral: 3 }, act: 'raise', add, effTxt: `Folha +${fmt(add)}/sem., moral +3` },
+    if (k === 'aumento') { const p = star; const add = Math.round(p.wage * 0.2 / 1000) * 1000; ev = { k, pid: p.id, title: `${p.n} pede aumento`, txt: `${p.n} (${p.ovr}) quer 20% a mais de salário: +${fmt(add)} por mês.`, opts: [
+      { l: 'Dar o aumento', eff: { moral: 3 }, act: 'raise', add, effTxt: `Folha +${fmt(add)}/mês, moral +3` },
       { l: 'Negar', eff: { moral: -2 }, act: 'deny', effTxt: 'Moral −2. 40% de chance de ele pedir para sair (vai à venda).' },
       { l: 'Prometer para o fim da temporada', eff: {}, act: 'later', add, effTxt: 'Sem custo agora; o aumento entra na próxima temporada.' }] }; }
     else if (k === 'balada') { const p = pick(sq.filter(x => x.age <= 29)); if (!p) return null; ev = { k, pid: p.id, title: 'Flagrado na balada', txt: `${p.n} foi visto numa festa na véspera do treino.`, opts: [
@@ -1608,7 +1610,7 @@
     if (c.cash < cost) return { ok: false, msg: 'Caixa insuficiente para a obra.' };
     money(st, 'obra', -cost, `Obra: ${S.name}, ${infraLabel(k, to)}`);
     inf.build = { k, to, left: S.weeks[to], total: S.weeks[to] };
-    pushNews(st, 'club', `Começa a obra: ${S.name}, ${infraLabel(k, to)}. Fica pronta em ${S.weeks[to]} semanas.`);
+    pushNews(st, 'club', `Começa a obra: ${S.name}, ${infraLabel(k, to)}. Fica pronta em ${C.dateLabel(st.year, Math.min(WEEKS - 1, fdsAdiante(st, S.weeks[to])), true)}.`);
     return { ok: true, cost };
   }
   function ctBonus(st) { const l = infra(st).ct; return { rec: 1.5 * (l - 1), evo: 1 + 0.08 * (l - 1), inj: 0.1 * (l - 1) }; }
@@ -1826,7 +1828,7 @@
     st.loanNews = endLoans(st);
     // contratos: um ano a menos; quem chega a zero renova (2 a 4 anos); no seu clube o salário acompanha a nota
     const rngC = rngFor(st, 'contracts', st.year);
-    Object.values(st.players).forEach(p => { if (!p.club) return; p.contract = (p.contract || 2) - 1; if (p.contract <= 0) { p.contract = rngC.int(2, 4); if (p.club === st.coach.club) { const nw = Math.round(Math.max(p.wage, E.wageFor(p.ovr) * 0.9) / 1000) * 1000; if (nw > p.wage) pushNews(st, 'club', `${p.n} renova até ${st.year + p.contract} com salário de ${fmt(nw)} por semana.`); p.wage = nw; } } });
+    Object.values(st.players).forEach(p => { if (!p.club) return; p.contract = (p.contract || 2) - 1; if (p.contract <= 0) { p.contract = rngC.int(2, 4); if (p.club === st.coach.club) { const nw = Math.round(Math.max(p.wage, E.wageFor(p.ovr) * 0.9) / 1000) * 1000; if (nw > p.wage) pushNews(st, 'club', `${p.n} renova até ${st.year + p.contract} com salário de ${fmt(nw)} por mês.`); p.wage = nw; } } });
     const rng = rngFor(st, 'aging');
     st.year++;
     Object.values(st.players).forEach(p => {
