@@ -4917,6 +4917,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   function miniTable() {
     const key = G.leagueKey(S); const t = G.sortedTable(S, key); if (!t.length) return '';
+    // Antes da 1a rodada a "classificação" era ordem de sigla. No lugar dela, quando a liga começa.
+    if (t.every(r => r.j === 0)) {
+      let w0 = null; for (let w = S.round; w < G.WEEKS; w++) if (G.weekFixtures(S, w).some(mt => mt.key === key)) { w0 = w; break; }
+      return `<section class="card"><div class="head"><h2>${esc(keyName(key))}${hint(TABELA_TIP)}</h2><button class="btn ghost" data-act="go" data-v="tabela">Completa</button></div><p class="small muted" style="margin:0">${w0 != null ? `Começa ${T.dateLabel(S.year, w0)}.` : 'Ainda não começou.'} A tabela aparece depois da primeira rodada.</p></section>`;
+    }
     const n = t.length; const myPos = (t.find(r => r.id === me()) || {}).pos || 1;
     const show = n <= 8 ? null : new Set([1, 2, 3, 4, myPos - 1, myPos, myPos + 1].filter(x => x >= 1 && x <= n));
     let prev = 0;
@@ -5545,7 +5550,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const cost = G.infraCost(S, k);
     if (!cost) return `<p class="small muted" style="margin:0">O estádio já está no limite de ${G.CAP_MAX.toLocaleString('pt-BR')} lugares.</p>`;
     const busy = inf.build; const poor = c.cash < cost; const after = c.cash - cost; const thin = !busy && !poor && after < G.wageBill(S, me()) * 1.5;
-    const why = busy ? `Uma obra por vez: espere ${G.INFRA[busy.k].short === 'Base' ? 'a da base' : busy.k === 'loja' ? 'a da loja' : busy.k === 'estadio' ? 'a do estádio' : 'a do CT'} terminar.` : poor ? `Falta ${fmt(cost - c.cash)}. O caixa enche sozinho toda semana (TV, patrocínio e bilheteria) e, na janela, dá para pedir verba à diretoria.` : '';
+    const why = busy ? `Uma obra por vez: espere ${G.INFRA[busy.k].short === 'Base' ? 'a da base' : busy.k === 'loja' ? 'a da loja' : busy.k === 'estadio' ? 'a do estádio' : 'a do CT'} terminar.` : poor ? `Falta ${fmt(cost - c.cash)}. O caixa enche sozinho (TV e patrocínio todo mês, bilheteria nos jogos em casa) e, na janela, dá para pedir verba à diretoria.` : '';
     const lbl = k === 'estadio' ? `Ampliar para ${G.capAt(inf.cap0, to).toLocaleString('pt-BR')} lugares` : `Construir nível ${to}`;
     return `${valeApena(k)}<button class="btn ${busy || poor ? '' : 'primary'} block" data-act="infraUp" data-k="${k}" ${busy || poor ? 'aria-disabled="true"' : ''} ${tipA(`Paga a obra agora; fica pronta em ${dataFds(D.weeks[to])}. A manutenção mensal sobe junto.`)}>${lbl} · ${fmt(cost)} · pronta ${dataFds(D.weeks[to])}</button>${why ? `<p class="tiny muted" style="margin:6px 0 0">${why}</p>` : thin ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">Depois da obra o caixa fica em ${fmt(after)}, menos de uma folha e meia.</p>` : ''}`;
   }
