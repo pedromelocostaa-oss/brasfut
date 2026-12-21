@@ -1987,18 +1987,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   // janelas: do início até a 3ª rodada e da 16ª à 21ª rodada do Brasileirão (datas base 0)
   const WINDOWS = [[0, C.ligaWeek(2)], [C.ligaWeek(15), C.ligaWeek(20)]];
   const isMid = w => !!(C.CAL[w] && C.CAL[w].mid);
-  // Curva ~3x mais longa: uma temporada inteira leva ao nível 5; as regalias se espalham por três temporadas.
-  const LEVELS = [0, 300, 900, 1800, 3000, 4500, 6300, 8400, 10800, 13500, 16500];
-  const LEVEL_TITLES = ['Estagiário', 'Auxiliar', 'Interino', 'Efetivado', 'Professor', 'Estrategista', 'Comandante', 'Mestre', 'Lenda', 'Lenda', 'Lenda'];
+  // Curva rápida no começo e lenta depois. Medido em 12/2026 no Node: o período grátis (estadual e 1º turno,
+  // 26 a 38 jogos) rende de 1.300 a 3.000 XP e leva ao nível 5 a 7; a 1ª temporada fecha no 6 a 8; o 10 e o 11
+  // ficam para a 3ª temporada em diante. Antes (até 21/12) o nível 9 chegava no 1º ano; na curva só lenta, o
+  // período grátis parava no nível 3 a 5.
+  const LEVELS = [0, 100, 300, 600, 1000, 1600, 2600, 4200, 6500, 9500, 13500];
+  const LEVEL_TITLES = ['Estagiário', 'Auxiliar', 'Interino', 'Efetivado', 'Professor', 'Estrategista', 'Comandante', 'Mestre', 'Referência', 'Lenda', 'Imortal'];
+  // Em que nível chega cada regalia. As primeiras caem no período grátis; olheiro e peneira de elite, depois.
+  const NIVEL = { analise: 2, peneira: 3, paciencia: 4, conversa: 6, olheiro: 8, elite: 10 };
   // As formacoes nascem todas liberadas: travar tatica so punia quem esta comecando.
   // O nivel passou a dar coisas que somam ao que o tecnico ja tem.
   const UNLOCKS = {
-    2: ['Análise do rival'],
-    3: ['Peneira maior'],
-    4: ['Diretoria mais paciente'],
-    5: ['Bom de conversa'],
-    6: ['Olheiro'],
-    7: ['Peneira de elite']
+    [NIVEL.analise]: ['Análise do rival'],
+    [NIVEL.peneira]: ['Peneira maior'],
+    [NIVEL.paciencia]: ['Diretoria mais paciente'],
+    [NIVEL.conversa]: ['Bom de conversa'],
+    [NIVEL.olheiro]: ['Olheiro'],
+    [NIVEL.elite]: ['Peneira de elite']
   };
   const UNLOCK_TXT = {
     'Análise do rival': 'Antes de cada jogo você vê a formação do adversário e a postura que ele deve usar.',
@@ -2010,8 +2015,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   };
   // quanto o tecnico ja conquistou, por nivel
   const bonusNivel = st => { const l = (st.coach && st.coach.level) || 1; return {
-    analise: l >= 2, peneiraExtra: (l >= 3 ? 1 : 0) + (l >= 7 ? 1 : 0), paciencia: l >= 4 ? 1 : 0,
-    desconto: l >= 5 ? 0.94 : 1, olheiro: l >= 6, peneiraNota: l >= 7 ? 2 : 0 }; };
+    analise: l >= NIVEL.analise, peneiraExtra: (l >= NIVEL.peneira ? 1 : 0) + (l >= NIVEL.elite ? 1 : 0), paciencia: l >= NIVEL.paciencia ? 1 : 0,
+    desconto: l >= NIVEL.conversa ? 0.94 : 1, olheiro: l >= NIVEL.olheiro, peneiraNota: l >= NIVEL.elite ? 2 : 0 }; };
   const TICKET = 45;
   // cota de TV relativa entre séries e chance de jogar em casa numa semana (calendário de 58 semanas)
   const DIV_TV = { A: 1, B: 0.45, C: 0.2, D: 0.08 };
@@ -3027,7 +3032,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (p.age <= 23 && p.pot > p.ovr) add('Jovem com potencial', Math.min(20, 2 * (p.pot - p.ovr)));
     const b = st.clubs[buyerId]; const v = mValue(p);
     if (b.cash > v * 5) add('Comprador com muito caixa', 10); else if (b.cash < v * 1.5) add('Comprador com caixa apertado', -10);
-    const wi = windowInfo(st.round); if (wi.open && wi.closesIn <= 1) add('Última semana da janela', 10);
+    const wi = windowInfo(st.round); if (wi.open && wi.closesIn <= 1) add('Janela fechando', 10);
     const luck = Math.round((rng() * 2 - 1) * 7); if (luck) add('Interesse do comprador', luck);
     f = Math.max(0.55, Math.min(1.6, f));
     return { f, reasons };
@@ -3391,7 +3396,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     else if (k === 'joia') { const p = young; const buyer = strengthRanks(st, 'A').find(id => id !== me && st.clubs[id].cash > 0) || strengthRanks(st, 'A')[0]; const fee = Math.round(E.valueFor(p.ovr, p.age, p.pos) * 1.5 / 10000) * 10000; ev = { k, pid: p.id, buyer, fee, title: `Proposta pela joia`, txt: `${st.clubs[buyer].name} oferece ${fmt(fee)} por ${p.n} (${p.age} anos, ${p.ovr}). É 50% acima do valor de mercado.`, opts: [
       { l: 'Vender', eff: {}, act: 'sell', effTxt: `Caixa +${fmt(fee)}. Moral −2.` },
       { l: 'Recusar e segurar', eff: { moral: 2 }, act: 'keep', effTxt: `Moral +2. ${p.n} fica e pode evoluir.` }] }; }
-    else if (k === 'patrocinador') { const v = Math.round(st.sponsor.per * 1 / 1000) * 1000; ev = { k, title: 'Ação do patrocinador', txt: `${withB(st.sponsor.brand)} quer o elenco num evento de marketing nesta semana e paga ${fmt(v)}.`, opts: [
+    else if (k === 'patrocinador') { const v = Math.round(st.sponsor.per * 1 / 1000) * 1000; ev = { k, title: 'Ação do patrocinador', txt: `${withB(st.sponsor.brand)} quer o elenco num evento de marketing antes do próximo jogo e paga ${fmt(v)}.`, opts: [
       { l: 'Aceitar', eff: { cash: v }, act: 'promo', effTxt: `Caixa +${fmt(v)}. Titulares perdem 8 de condição.` },
       { l: 'Recusar', eff: {}, act: 'none', effTxt: 'Sem efeito.' }] }; }
     else if (k === 'torcida') { ev = { k, title: 'Protesto da torcida', txt: `Depois das derrotas, um grupo de torcedores protesta no CT.`, opts: [
@@ -3399,8 +3404,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       { l: 'Ignorar', eff: { hype: -0.1 }, act: 'none', effTxt: 'Procura na loja −10%.' },
       { l: 'Pedir paciência na imprensa', eff: { conf: -1, hype: 0.05 }, act: 'none', effTxt: 'Confiança −1, procura na loja +5%.' }] }; }
     else if (k === 'treino') { const p = pick(top.slice(0, 11)); if (!p) return null; ev = { k, pid: p.id, title: 'Pancada no treino', txt: `${p.n} sentiu o tornozelo no treino.`, opts: [
-      { l: 'Poupar por 2 semanas', eff: {}, act: 'rest', effTxt: `${p.n} fica 2 semanas fora.` },
-      { l: 'Infiltração para jogar', eff: {}, act: 'risk', effTxt: `Joga normalmente; 30% de chance de virar lesão de 4 semanas.` }] }; }
+      { l: 'Poupar nas próximas 2 datas', eff: {}, act: 'rest', effTxt: `${p.n} fica fora até ${C.dateLabel(st.year, Math.min(WEEKS - 1, st.round + 2), true)}.` },
+      { l: 'Infiltração para jogar', eff: {}, act: 'risk', effTxt: `Joga normalmente; 30% de chance de virar lesão que tira ele de 4 datas.` }] }; }
     else if (k === 'veterano') { const p = vet; ev = { k, pid: p.id, title: `${p.n} quer jogar`, txt: `${p.n}, ${p.age} anos, cobra mais minutos.`, opts: [
       { l: 'Prometer chances', eff: { moral: 1 }, act: 'promise', effTxt: `Promessa: titular em 2 dos próximos 4 jogos (cumprida: moral +2; quebrada: moral −3).` },
       { l: 'Explicar que é reserva', eff: { moral: -1 }, act: 'none', effTxt: 'Moral −1.' }] }; }
@@ -3429,7 +3434,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     joia: 'Sem resposta, a proposta vence e o clube desiste.',
     patrocinador: 'Sem resposta, a marca entende como recusa.',
     torcida: 'Sem resposta, o protesto cresce. Procura na loja −10%.',
-    treino: 'Sem resposta, ele joga no sacrifício: 30% de chance de virar lesão de 4 semanas.',
+    treino: 'Sem resposta, ele joga no sacrifício: 30% de chance de virar lesão que tira ele de 4 datas.',
     veterano: 'Sem resposta, ele fica insatisfeito. Moral −1.',
     sondagem: 'Sem resposta, o boato chega à diretoria. Confiança −2.',
     palestra: 'Sem resposta, o convite vai para outro técnico.',
@@ -3483,7 +3488,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       }
     }
     // lesão escondida da infiltração aparece depois do jogo
-    squadOf(st, st.coach.club).forEach(p => { if (p.injLater) { p.inj = Math.max(p.inj, p.injLater); delete p.injLater; pushNews(st, 'club', `${p.n} piora da lesão e fica ${p.inj} semanas fora.`); } });
+    squadOf(st, st.coach.club).forEach(p => { if (p.injLater) { p.inj = Math.max(p.inj, p.injLater); delete p.injLater; pushNews(st, 'club', `${p.n} piora da lesão e fica fora até ${C.dateLabel(st.year, Math.min(WEEKS - 1, st.round + p.inj), true)}.`); } });
     // fim de janela: promessa de reforço
     if (st.round === WINDOWS[0][1] + 1 || st.round === WINDOWS[1][1] + 1) { const r = checkPromises(st, { windowEnd: true }); if (r.length) report.promises = (report.promises || []).concat(r); }
     // coletiva e evento ignorados expiram
@@ -3845,16 +3850,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (st.coach.club && st.life) { checkLicense(st); st.life.promises = []; st.life.presser = null; st.life.event = null; }
   }
   // propostas depois da demissão: clubes mais fracos da mesma série e os melhores da série de baixo
+  // Demitido cai de patamar de verdade: na Série A a força dos 10 primeiros cabe em 4 pontos, então "4 posições
+  // abaixo" ainda era o mesmo nível (80 contra 79). Agora as propostas da série vêm de clubes com pelo menos
+  // 4 pontos a menos de força, completadas por clubes da série de baixo que não sejam mais fortes que o seu.
+  const QUEDA_DEMISSAO = 4;
   function fireOffers(st) {
     const me = st.coach.club, d = st.clubs[me].div; const order = ['A', 'B', 'C', 'D'];
-    const same = strengthRanks(st, d).filter(id => id !== me); const myIdx = strengthRanks(st, d).indexOf(me);
-    // Demitido cai de patamar: as propostas vêm de clubes ao menos 4 degraus abaixo na força da série.
-    // Antes vinham os clubes logo abaixo (o demitido do Flamengo recebia Palmeiras e Cruzeiro).
-    const abaixo = same.slice(myIdx + 4);
-    const weaker = (abaixo.length >= 2 ? abaixo : same.slice(-2)).slice(0, 2);
+    const minha = strength(st, me);
+    const same = strengthRanks(st, d).filter(id => id !== me);
+    const abaixo = same.filter(id => strength(st, id) <= minha - QUEDA_DEMISSAO).slice(0, 2);
     const low = order[Math.min(3, order.indexOf(d) + 1)];
-    const below = low !== d ? strengthRanks(st, low).slice(0, 1) : same.slice(-1);
-    return weaker.concat(below).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
+    // da série de baixo, só quem não é mais forte que o clube que demitiu
+    const deBaixo = low !== d ? strengthRanks(st, low).filter(id => strength(st, id) <= minha) : [];
+    let lista = abaixo.concat(deBaixo.slice(0, 3 - abaixo.length));
+    if (lista.length < 2) lista = lista.concat(same.slice(-2)); // Série D sem ninguém abaixo: os mais fracos do grupo
+    return lista.filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
   }
 
   function fmt(v) {
@@ -3864,7 +3874,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { SILENCIO, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { SILENCIO, NIVEL, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, QUEDA_DEMISSAO, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4576,6 +4586,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   // (curso, obra e insatisfacao so andam no fim de semana). Passou do calendario, vira a temporada seguinte.
   function dataEm(n) { const w = S.round + n; return w < G.WEEKS ? T.dateLabel(S.year, Math.max(0, w), true) : 'na próxima temporada'; }
   function dataFds(n) { let k = 0; for (let w = S.round; w < G.WEEKS; w++) { if (!G.isMid(w) && ++k >= n) return T.dateLabel(S.year, w, true); } return 'na próxima temporada'; }
+  // Times salvos guardam "ano·Srodada"; na tela vira a data.
+  function salvoEm(v) { const m = /^(\d{4})·S(\d+)$/.exec(v || ''); return m ? T.dateLabel(+m[1], Math.max(0, Math.min(G.WEEKS - 1, +m[2] - 1)), true) + ' de ' + m[1] : (v || ''); }
+  // Resultados da última data jogada, com a data no título.
+  function tituloResultados() { return S.round > 0 ? `Resultados de ${T.dateLabel(S.year, S.round - 1, true)}` : 'Resultados'; }
   function janelaTip() {
     const W = G.WINDOWS, d = w => T.dateLabel(S ? S.year : 2026, w, true);
     return `Janela de transferências: do começo da temporada até ${d(W[0][1])}, e de ${d(W[1][0])} a ${d(W[1][1])}. Fora dela dá para olhar e negociar, mas nada fecha.`;
@@ -4724,7 +4738,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 
   function pressCard() {
     const pz = S.life && S.life.presser; if (!pz || pz.week !== S.round) return '';
-    return `<section class="card press" id="press"><div class="head"><h2><span class="inf-ic">${IC_MIC}</span>Coletiva de imprensa${hint('Uma pergunta por semana, no máximo. Cada resposta tem efeito imediato; algumas viram promessa que a diretoria e o elenco cobram depois. Se não responder, a assessoria dá uma resposta neutra.')}</h2></div>
+    return `<section class="card press" id="press"><div class="head"><h2><span class="inf-ic">${IC_MIC}</span>Coletiva de imprensa${hint('No máximo uma pergunta a cada fim de semana. Cada resposta tem efeito imediato; algumas viram promessa que a diretoria e o elenco cobram depois. Se não responder, a assessoria dá uma resposta neutra.')}</h2></div>
       <p class="quote">“${esc(pz.q)}”</p>
       <div class="stack" style="gap:8px">${pz.opts.map((o, i) => `<button class="opt" data-act="press" data-i="${i}"><b>${esc(o.l)}</b>${o.effTxt ? `<span class="small muted">Agora: ${esc(o.effTxt)}.</span>` : ''}${o.promTxt ? `<span class="small">${esc(o.promTxt)}</span>` : ''}</button>`).join('')}</div></section>`;
   }
@@ -4736,7 +4750,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       <div class="stack" style="gap:8px">${ev.opts.map((o, i) => `<button class="opt" data-act="evento" data-i="${i}"><b>${esc(o.l)}</b><span class="small muted">${esc(o.effTxt)}</span></button>`).join('')}</div></section>`;
   }
   function promiseLine(pr) {
-    const st = pr.kind === 'win' ? 'no jogo desta semana' : pr.kind === 'unbeaten' ? `faltam ${pr.left} ${plural(pr.left, 'jogo', 'jogos')}` : pr.kind === 'youth' || pr.kind === 'starter' ? `${pr.got} de ${pr.need} · restam ${pr.games} ${plural(pr.games, 'jogo', 'jogos')}` : pr.kind === 'sign' ? `até ${T.dateLabel(S.year, G.WINDOWS[S.round <= G.WINDOWS[0][1] ? 0 : 1][1], true)}` : 'no fim da temporada';
+    const st = pr.kind === 'win' ? 'no próximo jogo' : pr.kind === 'unbeaten' ? `faltam ${pr.left} ${plural(pr.left, 'jogo', 'jogos')}` : pr.kind === 'youth' || pr.kind === 'starter' ? `${pr.got} de ${pr.need} · restam ${pr.games} ${plural(pr.games, 'jogo', 'jogos')}` : pr.kind === 'sign' ? `até ${T.dateLabel(S.year, G.WINDOWS[S.round <= G.WINDOWS[0][1] ? 0 : 1][1], true)}` : 'no fim da temporada';
     return `<li><b>${esc(pr.txt.charAt(0).toUpperCase() + pr.txt.slice(1))}</b><span class="tiny muted">${st}</span></li>`;
   }
   function promisesCard() {
@@ -4845,7 +4859,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const leftIsMe = fx.mt.h === me(); const pct = Math.max(15, Math.min(85, 50 + (ms - os) * 4));
         const lvl = S.coach.level; const oc = club(fx.opp);
         const exp = E.aiMentality(os - ms, !fx.home);
-        const scout = lvl >= 2 ? `<div class="scout"><b>Análise do rival:</b> ${oc.formation}, deve vir ${E.MENT[exp].label.toLowerCase()}.</div>` : `<div class="scout">Análise do rival libera no nível 2.</div>`;
+        const scout = lvl >= G.NIVEL.analise ? `<div class="scout"><b>Análise do rival:</b> ${oc.formation}, deve vir ${E.MENT[exp].label.toLowerCase()}.</div>` : `<div class="scout">Análise do rival libera no nível ${G.NIVEL.analise}.</div>`;
         const issues = S.lineup.slots.map(id => S.players[id]).filter(p => !p || p.club !== me() || p.inj > 0 || p.sus > 0).length;
         const first = S.round === 0 && S.year === 2026 && !S.tipSeen;
         let tieInfo = '';
@@ -4875,13 +4889,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         if (pend) c1 += sponsorCard();
       } else {
         const nx = G.nextUserWeek(S, S.round + 1);
-        c1 += `<section class="hero" aria-label="Semana sem jogo"><div class="inner">
+        c1 += `<section class="hero" aria-label="Data sem jogo"><div class="inner">
           <div class="row between"><span class="eyebrow">${T.dateLabel(S.year, S.round)} de ${S.year}</span><span class="tag" style="background:rgba(0,0,0,.3);color:#fff">Sem jogo</span></div>
           <p style="margin:6px 0 0;font-size:17px">${esc(club(me()).name)} não joga nesta data.</p>
           ${nx ? `<div class="scout"><b>Próximo jogo:</b> ${esc(nx.fx.label)}, ${nx.fx.neutral ? 'em campo neutro' : nx.fx.isHome ? 'em casa' : 'fora'}, contra o ${esc(club(nx.fx.opp).name)}, ${T.dateLabel(S.year, nx.w)}.</div>` : `<div class="scout">Seu time não tem mais jogos nesta temporada. Os outros campeonatos seguem até ${T.dateLabel(S.year, G.WEEKS - 1)}.</div>`}
           <button class="btn gold big block" data-act="skipWeek" ${tipA('Joga a data dos outros clubes. Na virada do mês entram a cota de TV, a folha e o patrocínio.')}>Avançar uma data</button>
-          ${nx && nx.w > S.round + 1 ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula todas as semanas até o próximo jogo do seu time.')}>Avançar até o próximo jogo (${nx.w - S.round} ${plural(nx.w - S.round, 'data', 'datas')})</button>` : ''}
-          ${!nx ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula as semanas restantes e mostra o fim da temporada.')}>Simular até o fim da temporada</button>` : ''}
+          ${nx && nx.w > S.round + 1 ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula todas as datas até o próximo jogo do seu time. Para antes se chegar evento ou proposta.')}>Avançar até o próximo jogo (${nx.w - S.round} ${plural(nx.w - S.round, 'data', 'datas')})</button>` : ''}
+          ${!nx ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula as datas restantes e mostra o fim da temporada.')}>Simular até o fim da temporada</button>` : ''}
         </div></section>`;
         c1 += pendCard() + eventCard();
         if (pend) c1 += sponsorCard();
@@ -5001,6 +5015,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return `<section class="card stack" style="max-width:640px;margin:0 auto">
       <div class="eyebrow">Fim de linha</div><h2 style="font-size:40px">Você foi demitido</h2>
       <p>A diretoria perdeu a paciência: o ultimato venceu sem o time sair do buraco. Seu nível e suas conquistas continuam com você.</p>
+      <p class="small muted" style="margin:0">Técnico demitido recomeça um degrau abaixo: só chamam clubes com pelo menos ${G.QUEDA_DEMISSAO} pontos a menos de força que o ${esc(club(me()).name)} (${Math.round(G.strength(S, me()))}), ou clubes da série de baixo.</p>
       <div class="eyebrow">Propostas recebidas</div>
       ${offers.map(id => `<button class="club-card" data-act="takeJob" data-id="${id}">${badge(id)}<span><b>${esc(club(id).name)}</b><span class="small muted">${DIVN[club(id).div]} · força ${Math.round(G.strength(S, id))}</span></span></button>`).join('')}
     </section>`;
@@ -5023,11 +5038,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   }
   function presetsCard() {
     const pr = S.presets || {}; const pf = S.presetFor || {};
-    const rows = Object.entries(G.PRESETS).map(([k, l]) => { const p = pr[k]; return `<div class="pr-row"><span><b>${l}</b><span class="tiny muted">${p ? `${p.formation} · salvo em ${p.saved.replace('·', ', semana ').replace('S', '')}` : 'vazio'}</span></span><span class="row nowrap" style="gap:6px"><button class="btn" data-act="presetSave" data-k="${k}" ${tipA(`Guarda a escalação atual (formação, titulares, banco, postura e cobradores) como "${l}".`)}>Salvar atual</button><button class="btn ${p ? 'primary' : ''}" data-act="presetLoad" data-k="${k}" ${p ? '' : 'disabled'} ${tipA(`Troca a escalação atual pelo time "${l}". Quem saiu do clube é substituído pelo melhor da posição.`)}>Usar</button></span></div>`; }).join('');
+    const rows = Object.entries(G.PRESETS).map(([k, l]) => { const p = pr[k]; return `<div class="pr-row"><span><b>${l}</b><span class="tiny muted">${p ? `${p.formation} · salvo em ${salvoEm(p.saved)}` : 'vazio'}</span></span><span class="row nowrap" style="gap:6px"><button class="btn" data-act="presetSave" data-k="${k}" ${tipA(`Guarda a escalação atual (formação, titulares, banco, postura e cobradores) como "${l}".`)}>Salvar atual</button><button class="btn ${p ? 'primary' : ''}" data-act="presetLoad" data-k="${k}" ${p ? '' : 'disabled'} ${tipA(`Troca a escalação atual pelo time "${l}". Quem saiu do clube é substituído pelo melhor da posição.`)}>Usar</button></span></div>`; }).join('');
     const auto = Object.entries(G.PRESET_COMP).map(([c, l]) => `<label class="tk-row"><span>${l}</span><select class="txt" data-change="presetFor" data-k="${c}" aria-label="Time automático no ${l}"><option value="">Não trocar</option>${Object.entries(G.PRESETS).map(([k, n]) => `<option value="${k}" ${pf[c] === k ? 'selected' : ''} ${pr[k] ? '' : 'disabled'}>${n}</option>`).join('')}</select></label>`).join('');
     return `<section class="card"><div class="head"><h2>Times salvos${hint('Guarde até 3 escalações e escolha qual entra sozinha em cada competição. Ex.: reservas no Estadual, titulares no Brasileiro.')}</h2>${S.lineupFrom ? `<span class="tag blue">Em uso: ${G.PRESETS[S.lineupFrom]}</span>` : ''}</div>
       <div class="pr">${rows}</div>
-      <div class="eyebrow" style="margin-top:14px">Usar automaticamente${hint('No começo da semana de cada jogo, o time escolhido entra sozinho para aquela competição. Você ainda pode mexer antes de jogar.')}</div>
+      <div class="eyebrow" style="margin-top:14px">Usar automaticamente${hint('Na data de cada jogo, o time escolhido entra sozinho para aquela competição. Você ainda pode mexer antes de jogar.')}</div>
       <div class="tk" style="margin-top:6px">${auto}</div></section>`;
   }
 
@@ -5243,11 +5258,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         // Seu jogador: primeiro o que se faz com quem fica (comparar, braçadeira, contrato); vender fica recolhido.
         const rival = myPlayers().filter(x => x.id !== p.id && x.pos === p.pos).sort((a, b) => b.ovr - a.ovr)[0];
         const cap = (S.lineup.takers || {}).cap === p.id;
-        return `<div class="row" style="margin-top:16px;gap:8px">${rival ? `<button class="btn primary" data-act="cmpPar" data-pid="${p.id}" data-o="${rival.id}" ${tipA(`Põe ${esc(p.n)} e ${esc(rival.n)} lado a lado: nota, atributos e números da temporada.`)}>Comparar com ${esc(shortN(rival.n))}</button>` : ''}${cap ? '<span class="tag gold">Capitão</span>' : `<button class="btn" data-act="fazCapitao" data-pid="${p.id}" ${tipA('Capitão dá até +3 de moral durante o jogo e 8% menos cartões. Troca em Elenco, Cobradores.')}>Fazer capitão</button>`}</div>
-      <p class="tiny muted" style="margin:8px 0 0">Contrato até ${S.year + (p.contract || 2)}. No fim ele renova sozinho, com salário de mercado para a nota que tiver.</p>
-      <details class="more" style="margin-top:10px"><summary>${p.listed ? 'Anunciado para venda' : 'Vender ou anunciar'}</summary>
-        <div class="row" style="margin-top:10px;gap:8px"><button class="btn" data-act="listToggle" data-pid="${p.id}" ${tipA(p.listed ? 'Tira o jogador da lista de venda: para de receber propostas.' : 'Avisa o mercado. Com a janela aberta, chegam propostas a cada rodada; você responde em Mercado, aba Vender.')}>${p.listed ? 'Tirar da venda' : 'Pôr à venda'}</button>${w ? `<button class="btn danger" data-act="quickSell" data-pid="${p.id}" ${tipA('Vende na hora por 75% do valor de mercado.')}>Venda rápida · ${fmt(Math.round(v * 0.75 / 10000) * 10000)}</button>` : ''}</div>
-        <p class="tiny muted" style="margin:8px 0 0">${p.listed ? 'Clubes interessados mandam propostas na próxima data.' : 'À venda, ele recebe propostas a cada fim de semana com a janela aberta.'}${w ? '' : ' A janela está fechada: vendas só fecham quando abrir.'}</p></details>`;
+        const vender = `<button class="btn" data-act="listToggle" data-pid="${p.id}" ${tipA(p.listed ? 'Tira o jogador da lista de venda: para de receber propostas.' : 'Avisa o mercado. Com a janela aberta, chegam propostas a cada rodada; você responde em Mercado, aba Vender.')}>${p.listed ? 'Tirar da venda' : 'Pôr à venda'}</button>`;
+        return `<div class="row" style="margin-top:16px;gap:8px">${rival ? `<button class="btn primary" data-act="cmpPar" data-pid="${p.id}" data-o="${rival.id}" ${tipA(`Põe ${esc(p.n)} e ${esc(rival.n)} lado a lado: nota, atributos e números da temporada.`)}>Comparar com ${esc(shortN(rival.n))}</button>` : ''}${cap ? '<span class="tag gold">Capitão</span>' : `<button class="btn" data-act="fazCapitao" data-pid="${p.id}" ${tipA('Capitão dá até +3 de moral durante o jogo e 8% menos cartões. Troca em Elenco, Cobradores.')}>Fazer capitão</button>`}${vender}</div>
+      <p class="tiny muted" style="margin:8px 0 0">Contrato até ${S.year + (p.contract || 2)}. No fim ele renova sozinho, com salário de mercado para a nota que tiver. ${p.listed ? 'Anunciado: clubes interessados mandam propostas na próxima data.' : 'À venda, ele recebe propostas a cada fim de semana com a janela aberta.'}${w ? '' : ' A janela está fechada: vendas só fecham quando abrir.'}</p>
+      ${w ? `<details class="more" style="margin-top:10px"><summary>Venda rápida: sai hoje por 75% do valor</summary>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="btn danger" data-act="quickSell" data-pid="${p.id}" ${tipA('Vende na hora por 75% do valor de mercado.')}>Vender agora · ${fmt(Math.round(v * 0.75 / 10000) * 10000)}</button></div></details>` : ''}`;
       })() : ''}`;
   }
 
@@ -5269,7 +5284,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       body = `<section class="card row between" style="gap:10px"><span class="small muted">Estaduais com os clubes das quatro séries; estados com mais de 8 clubes têm uma segunda divisão.</span><label class="sr" for="est-sel">Escolher estadual</label><select id="est-sel" class="txt" data-change="estSel" style="max-width:260px">${opts}</select></section>`
         + tableCard(key, e.name)
         + (e.final ? tiesCard('Final', [e.final], { note: 'jogo único' }) : '')
-        + gamesCard('Resultados da semana', (S.results || []).filter(g => g.key === key || (g.comp === 'EST' && SC.est[key].ids.includes(g.h))), true);
+        + gamesCard(tituloResultados(), (S.results || []).filter(g => g.key === key || (g.comp === 'EST' && SC.est[key].ids.includes(g.h))), true);
     } else if (tb.v === 'cont') body = contView();
     else body = cupView();
     return `<div class="stack" style="max-width:980px;margin:0 auto">
@@ -5281,18 +5296,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const now = G.weekFixtures(S);
     if (d === 'A' || d === 'B') {
       out += tableCard(d, `${DIVN[d]} ${S.year}`);
-      out += `<div class="grid g2">${gamesCard('Resultados da última semana', (S.results || []).filter(g => g.comp === d), true)}${gamesCard('Jogos desta semana', now.filter(g => g.comp === d), false)}</div>`;
+      out += `<div class="grid g2">${gamesCard(tituloResultados(), (S.results || []).filter(g => g.comp === d), true)}${gamesCard(`Jogos de ${T.dateLabel(S.year, S.round, true)}`, now.filter(g => g.comp === d), false)}</div>`;
     } else if (d === 'C') {
       if (SC.cf) out += tiesCard('Série C · final', [SC.cf], { note: 'ida e volta' });
       if (SC.cq) out += `<div class="grid g2">${tableCard('CQA')}${tableCard('CQB')}</div>`;
       out += tableCard('C', `Série C ${S.year} · 1ª fase`);
-      out += `<div class="grid g2">${gamesCard('Resultados da última semana', (S.results || []).filter(g => g.comp === 'C'), true)}${gamesCard('Jogos desta semana', now.filter(g => g.comp === 'C'), false)}</div>`;
+      out += `<div class="grid g2">${gamesCard(tituloResultados(), (S.results || []).filter(g => g.comp === 'C'), true)}${gamesCard(`Jogos de ${T.dateLabel(S.year, S.round, true)}`, now.filter(g => g.comp === 'C'), false)}</div>`;
     } else {
       const key = gkey || 'D1';
       out += `<section class="card"><div class="head"><h2>Série D ${S.year}${hint('96 clubes em 16 grupos regionais de 6. Os 4 primeiros de cada grupo vão ao mata-mata de ida e volta; os 4 semifinalistas sobem para a Série C.')}</h2></div><div class="chips wrap">${SC.dgroups.map(k => `<button class="chip" data-act="tbGroup" data-v="${k}" aria-pressed="${k === key}">Grupo ${k.slice(1)}</button>`).join('')}</div></section>`;
       out += tableCard(key);
       for (let i = SC.dko.length - 1; i >= 0; i--) out += tiesCard('Série D · ' + T.D_KO[i].name, SC.dko[i], { note: 'ida e volta' });
-      out += gamesCard('Resultados da última semana', (S.results || []).filter(g => g.comp === 'D' && (g.key === key || !g.key)), true);
+      out += gamesCard(tituloResultados(), (S.results || []).filter(g => g.comp === 'D' && (g.key === key || !g.key)), true);
     }
     return out;
   }
@@ -5379,7 +5394,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
         const line = loan ? `${esc(b.name)} pede emprestado · paga ${Math.round(o.share * 100)}% do salário${o.obligation ? ` · compra obrigatória de <b class="gold-c">${fmt(o.buyFee)}</b>` : ' · volta no fim da temporada'}` : `${esc(b.name)} oferece <b class="gold-c">${fmt(o.fee)}</b>`;
         return `<div class="pcard"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${line} · ${wk <= 1 ? 'vale só para a próxima data' : `vale até ${dataEm(wk - 1)}`}</span></div><div class="pc-act"><button class="btn primary" data-act="offerAccept" data-id="${o.id}" ${w.open ? '' : 'disabled'}>Aceitar</button><button class="btn" data-act="offerRefuse" data-id="${o.id}">Recusar</button></div></div>
           ${!loan ? `<details class="more"><summary>${Math.round(o.fee / o.value * 100)}% do valor de mercado (${fmt(o.value)}) · ver motivos e pedir mais</summary><div class="rchips">${reasonChips(o.reasons || [])}</div><div class="row" style="gap:4px;margin-top:8px"><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="-1" aria-label="Pedir menos">−</button><button class="btn" data-act="offerCounter2" data-id="${o.id}" data-ask="${ask}" ${w.open ? '' : 'disabled'} ${tipA('O comprador tem um teto que você não vê: até ele, fecha; acima, ele melhora uma vez ou desiste.')}>Pedir ${fmt(ask)}</button><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="1" aria-label="Pedir mais">+</button></div></details>` : ''}
-          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar ou deixar vencer deixa ele insatisfeito até ${dataFds(8)}.</p>` : p.listed && !loan ? '<p class="tiny muted" style="margin:6px 0 0">Se vencer sem resposta, ele sai da lista de venda.</p>' : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% por 4 semanas.</p>` : ''}</div>`;
+          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar ou deixar vencer deixa ele insatisfeito até ${dataFds(8)}.</p>` : p.listed && !loan ? '<p class="tiny muted" style="margin:6px 0 0">Se vencer sem resposta, ele sai da lista de venda.</p>' : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% até ${dataFds(4)}.</p>` : ''}</div>`;
       }).join('');
       const mine = myPlayers().filter(p => !p.loan || p.loan.owner === me());
       const xi = new Set(S.lineup.slots || []); const canSell = Math.max(0, myPlayers().length - 18);
@@ -5392,7 +5407,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       const groups = [['G', 'Goleiros'], ['D', 'Defensores'], ['M', 'Meio-campistas'], ['A', 'Atacantes']];
       const inPos = {}; mine.forEach(p => { inPos[p.pos] = (inPos[p.pos] || 0) + 1; });
       const card = p => { const v = E.valueFor(p.ovr, p.age, p.pos); const q = Math.round(v * 0.8 / 10000) * 10000; const ask = U.qs === p.id;
-        return `<div class="pcard ${xi.has(p.id) ? 'tit' : ''}"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${E.POS_NAME[p.pos]} · ${p.age} anos · ${inPos[p.pos]} na posição${p.unhappy > 0 ? ' · <span class="neg-c">insatisfeito</span>' : ''}</span><span class="row" style="gap:6px;margin-top:2px">${xi.has(p.id) ? '<span class="tag blue">Titular</span>' : ''}${p.id === idolId ? '<span class="tag gold" data-tip="Camisa mais vendida do clube. Vender esfria a loja por algumas semanas.">Ídolo</span>' : ''}${p.listed ? '<span class="tag gold">Anunciado</span>' : ''}${(p.contract || 2) <= 1 ? '<span class="tag bad">Contrato acabando</span>' : ''}</span></div></div>
+        return `<div class="pcard ${xi.has(p.id) ? 'tit' : ''}"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${E.POS_NAME[p.pos]} · ${p.age} anos · ${inPos[p.pos]} na posição${p.unhappy > 0 ? ' · <span class="neg-c">insatisfeito</span>' : ''}</span><span class="row" style="gap:6px;margin-top:2px">${xi.has(p.id) ? '<span class="tag blue">Titular</span>' : ''}${p.id === idolId ? '<span class="tag gold" data-tip="Camisa mais vendida do clube. Vender esfria a loja por um tempo.">Ídolo</span>' : ''}${p.listed ? '<span class="tag gold">Anunciado</span>' : ''}${(p.contract || 2) <= 1 ? '<span class="tag bad">Contrato acabando</span>' : ''}</span></div></div>
           <div class="pc-bot"><span><b class="pos-c num">${fmt(q)}</b> <span class="small muted">vale ${fmt(v)}</span></span>${ask ? `<span class="row nowrap" style="gap:6px"><button class="btn danger" data-act="quickYes" data-pid="${p.id}">Vender por ${fmt(q)}</button><button class="btn ghost" data-act="quickNo">Voltar</button></span>` : `<span class="row nowrap" style="gap:6px"><button class="btn ghost" data-act="listQuick" data-pid="${p.id}" ${tipA(p.listed ? 'Tira do anúncio.' : 'Anuncia o jogador: chegam mais propostas, mas o mercado sabe que você quer vender (−10%).')}>${p.listed ? 'Tirar anúncio' : 'Anunciar'}</button><button class="btn" data-act="quickAsk" data-pid="${p.id}" ${w.open && canSell ? '' : 'disabled'} ${tipA('Venda rápida: um clube da sua série leva na hora e paga 80% do valor.')}>Vender</button></span>`}</div></div>`; };
       const listHtml = groups.map(([g, l]) => { const ps = list.filter(p => E.GROUP[p.pos] === g); return ps.length ? `<h3 class="grp">${l} <span class="muted">${ps.length}</span></h3>${ps.map(card).join('')}` : ''; }).join('');
       body = `<section class="card"><div class="head"><h2>Propostas recebidas${hint('Ofertas de outros clubes por jogadores seus, de compra ou de empréstimo. Em cada uma dá para ver os motivos do valor e pedir mais.')}</h2></div>${offs || '<p class="small muted" style="margin:0">Nenhuma proposta agora. Jogadores anunciados recebem mais ofertas; quem joga pouco recebe pedidos de empréstimo.</p>'}</section>
@@ -5473,10 +5488,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
   // ---------- estrutura do clube: CT, base, estádio e loja ----------
   const dec = (v, n = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: n, maximumFractionDigits: n });
   const INFRA_TIP = {
-    ct: 'Centro de Treinamento. Cada nível acima do 1 recupera mais condição por semana, aumenta a chance de evolução dos jovens e encurta lesões. Tem manutenção mensal.',
+    ct: 'Centro de Treinamento. Cada nível acima do 1 recupera mais condição por rodada, aumenta a chance de evolução dos jovens e encurta lesões. Tem manutenção mensal.',
     base: `Categorias de base. Em cada peneira (uma no início da temporada e outra no meio do ano) chegam garotos de 16 e 17 anos. Nível maior traz mais garotos, nota inicial maior e potencial mais preciso.`,
     estadio: 'Estádio. O preço do ingresso muda o público e a renda. Casa cheia empurra o time. Ampliação soma lugares e só rende se o estádio costuma lotar.',
-    loja: 'Loja oficial. Vende camisas toda semana sozinha: o tamanho da torcida, a fase do time, os grandes momentos e o ídolo do elenco decidem quanto. O lucro cai no caixa toda semana.',
+    loja: 'Loja oficial. Vende camisas sozinha a cada fim de semana: o tamanho da torcida, a fase do time, os grandes momentos e o ídolo do elenco decidem quanto. O lucro cai no caixa na mesma hora.',
   };
   const INFRA_IC = {
     ct: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11M10 20v-5h4v5"/></svg>',
@@ -5518,7 +5533,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
       if (fill >= 0.85) return veredito('sim', `Seu estádio enche ${Math.round(fill * 100)}% em média: fica gente de fora, e mais lugares viram mais renda nos jogos em casa.`);
       return veredito('nao', `Seu estádio enche só ${Math.round(fill * 100)}% em média: mais lugares não trazem renda agora, e ainda somam ${fmt(dMaint)}/mês de manutenção.`);
     }
-    if (k === 'ct') return veredito('talvez', `Não volta em dinheiro direto: rende se você usa o elenco, com mais condição por semana, menos lesão e jovens evoluindo. Soma ${fmt(dMaint)}/mês de manutenção.`);
+    if (k === 'ct') return veredito('talvez', `Não volta em dinheiro direto: rende se você usa o elenco, com mais condição por rodada, menos lesão e jovens evoluindo. Soma ${fmt(dMaint)}/mês de manutenção.`);
     if (k === 'base') return veredito('talvez', `Retorno a médio prazo: mais garotos e melhores nas peneiras, para usar ou vender. Soma ${fmt(dMaint)}/mês de manutenção.`);
     return '';
   }
@@ -5567,7 +5582,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const f = lv => ({ rec: 1.5 * (lv - 1), evo: 1 + 0.08 * (lv - 1), inj: 10 * (lv - 1) });
     const a = f(l), b = to ? f(to) : null; const mx = f(5);
     return infraCard('ct',
-      barRow('Recuperação extra', 'Condição a mais que cada jogador seu recupera por semana, além da recuperação normal.', '+' + dec(a.rec) + '/sem', b && '+' + dec(b.rec) + '/sem', a.rec / mx.rec, b && b.rec / mx.rec)
+      barRow('Recuperação extra', 'Condição a mais que cada jogador seu recupera por rodada, além da recuperação normal.', '+' + dec(a.rec) + '/sem', b && '+' + dec(b.rec) + '/sem', a.rec / mx.rec, b && b.rec / mx.rec)
       + barRow('Chance de evolução', 'Multiplica a chance de jogadores de até 23 anos subirem a nota depois de boas atuações.', '×' + dec(a.evo, 2), b && '×' + dec(b.evo, 2), (a.evo - 1) / (mx.evo - 1), b && (b.evo - 1) / (mx.evo - 1))
       + barRow('Lesões', 'Quanto encolhe o tempo de recuperação de uma lesão.', a.inj ? a.inj + '% mais curtas' : 'normais', b && b.inj + '% mais curtas', a.inj / mx.inj, b && b.inj / mx.inj)
       + costRow('ct', l, to));
@@ -5608,10 +5623,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const inf = G.infra(S); const li = G.lojaInfo(S); const l = inf.loja; const to = l < 5 ? l + 1 : null;
     const sg = v => `<span class="${v > 0 ? 'pos-c' : v < 0 ? 'neg-c' : 'muted'}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%</span>`;
     const fase = Math.round(li.fase * 100);
-    const moments = li.boosts.length ? li.boosts.map(b => `<li><span>${esc(b.txt)}</span><span class="nowrap">${sg(b.pct)} <span class="tiny muted">· ${b.w} ${plural(b.w, 'semana', 'semanas')}</span></span></li>`).join('') : '<li class="muted"><span>Nenhum agora. Títulos, classificações, clássicos vencidos e reforços de peso criam picos.</span></li>';
+    const moments = li.boosts.length ? li.boosts.map(b => `<li><span>${esc(b.txt)}</span><span class="nowrap">${sg(b.pct)} <span class="tiny muted">· até ${dataFds(b.w)}</span></span></li>`).join('') : '<li class="muted"><span>Nenhum agora. Títulos, classificações, clássicos vencidos e reforços de peso criam picos.</span></li>';
     return infraCard('loja',
       txtRow('Camisa', 'Preço da camisa oficial na sua série e quanto fica para o clube em cada uma.', `<b class="num">R$ ${li.price} <span class="muted">· lucro R$ ${li.profit}</span></b>`)
-      + txtRow('Por semana', 'Camisas que a torcida compra por semana agora e o lucro que isso deixa no caixa.', `<b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`)
+      + txtRow('Por fim de semana', 'Camisas que a torcida compra a cada fim de semana agora e o lucro que isso deixa no caixa.', `<b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`)
       + barRow('Pontos de venda', 'Cada nível vende 35% a mais que o nível 1.', '×' + dec(li.lv, 2), to && '×' + dec(1 + 0.35 * (to - 1), 2), (li.lv - 1) / 1.4, to && (1 + 0.35 * (to - 1) - 1) / 1.4)
       + costRow('loja', l, to),
       `<div class="eyebrow" style="margin-top:14px">O que move a venda</div>
@@ -5620,7 +5635,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
          <li><span>Fase do time${hint('Resultados recentes e clima da torcida. Vitórias animam, derrotas esfriam.')}</span>${sg(fase)}</li>
          <li><span>Ídolo${hint('O jogador que mais vende camisa no elenco, pela nota, pelos gols e pelas assistências. Craque acima do padrão da série vende mais; vender o ídolo esfria a torcida.')}</span><span>${li.idol ? `${esc(li.idol.n)} ${sg(li.idol.pct)}` : '–'}</span></li>
        </ul>
-       <div class="eyebrow" style="margin-top:12px">Momentos${hint('Picos de venda com prazo. O efeito diminui a cada semana até acabar.')}</div>
+       <div class="eyebrow" style="margin-top:12px">Momentos${hint('Picos de venda com prazo. O efeito diminui a cada fim de semana até acabar.')}</div>
        <ul class="why">${moments}</ul>`);
   }
   function vEstrutura() {
@@ -5636,7 +5651,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     const lines = [];
     if (inf.build) lines.push(buildBar(null)); else lines.push(`<p class="small muted" style="margin:0">Nenhuma obra em andamento.</p>`);
     if (np) lines.push(`<div class="row between small" style="margin-top:8px"><span><b>${np} ${plural(np, 'garoto', 'garotos')}</b> na base</span><button class="btn ghost" data-act="goInfra" data-v="inf-base">Ver base</button></div>`);
-    lines.push(`<div class="row between small" style="margin-top:8px"><span><b>Loja:</b> ${li.demand.toLocaleString('pt-BR')} camisas por semana${top ? ` · ${esc(top.txt)} <span class="${top.pct >= 0 ? 'pos-c' : 'neg-c'}">${top.pct >= 0 ? '+' : '−'}${Math.abs(top.pct)}%</span>` : ''}</span><button class="btn ghost" data-act="goInfra" data-v="inf-loja">Ver loja</button></div>`);
+    lines.push(`<div class="row between small" style="margin-top:8px"><span><b>Loja:</b> ${li.demand.toLocaleString('pt-BR')} camisas por fim de semana${top ? ` · ${esc(top.txt)} <span class="${top.pct >= 0 ? 'pos-c' : 'neg-c'}">${top.pct >= 0 ? '+' : '−'}${Math.abs(top.pct)}%</span>` : ''}</span><button class="btn ghost" data-act="goInfra" data-v="inf-loja">Ver loja</button></div>`);
     return `<section class="card"><div class="head"><h2>Estrutura${hint('Obras, base e loja do clube. Tudo fica em Clube > Estrutura.')}</h2><button class="btn ghost" data-act="goInfra" ${tipA('Abre CT, base, estádio e loja.')}>Abrir</button></div>${lines.join('')}</section>`;
   }
   function sheetVerba() {
@@ -5715,7 +5730,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     return `<section class="card"><div class="head"><h2>Finanças${hint('O que entra e sai todo mês de forma fixa. Bilheteria, bicho, bônus e cotas variam conforme a temporada.')}</h2></div>
       <div class="caixao ${c.cash < 0 ? 'neg' : ''}"><span class="eyebrow">Caixa hoje</span><b class="num">${fmt(c.cash)}</b></div>
       <div class="eyebrow grp">Entra por mês</div>
-      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
+      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado a cada fim de semana, convertida em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
       <div class="eyebrow grp">Sai por mês</div>
       <div class="fin"><span>Folha salarial</span><b class="num neg-c">−${fmt(wb)}</b><span>Manutenção da estrutura</span><b class="num ${maintMes ? 'neg-c' : ''}">${maintMes ? '−' + fmt(maintMes) : 'R$ 0'}</b><span class="tot">Sai por mês</span><b class="tot num neg-c">−${fmt(sai)}</b></div>
       <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. ${c.cash <= 0 ? 'O caixa já está negativo: segure os gastos.' : mesesDeCaixa < 6 ? `O caixa de hoje cobre só ${mesesDeCaixa} ${plural(mesesDeCaixa, 'mês', 'meses')} assim. Segure os gastos.` : `O caixa de hoje cobre ${mesesDeCaixa >= 24 ? 'mais de 2 anos' : mesesDeCaixa + ' meses'} assim, sem contar prêmios.`}`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
@@ -5802,7 +5817,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           <label class="toggle"><input type="checkbox" data-act="assist" ${S.coach.assist !== false ? 'checked' : ''}><span><b>Auxiliar ajuda nas trocas</b><span class="small muted">Poupa titular esgotado antes do jogo e troca cansados ou lesionados durante a partida (até 3 trocas). A postura é sempre sua.</span></span></label>
           <div class="row" style="margin-top:12px"><button class="btn" data-act="sound" ${tipA('Liga ou desliga os sons do jogo.')}>${U.settings.sound ? IC.sound + ' Som ligado' : IC.mute + ' Som desligado'}</button>
           ${U.confirmNew ? `<button class="btn danger" data-act="newCareerYes">Confirmar: apagar esta carreira</button><button class="btn ghost" data-act="newCareerNo">Cancelar</button>` : `<button class="btn danger" data-act="newCareer" ${tipA('Apaga a carreira deste navegador e começa do zero. Pede confirmação antes.')}>Nova carreira</button>`}</div>
-          <p class="tiny muted" style="margin:10px 0 0">${logado() ? 'O jogo salva sozinho na sua conta depois de cada semana.' : 'O jogo salva sozinho neste navegador depois de cada semana.'}</p></section>
+          <p class="tiny muted" style="margin:10px 0 0">${logado() ? 'O jogo salva sozinho na sua conta depois de cada data.' : 'O jogo salva sozinho neste navegador depois de cada data.'}</p></section>
         ${contaCard()}
         ${(DEV ? crestCard() : '')}
       </div>`;
@@ -6633,7 +6648,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     if (d.change === 'estSel') { U.tb = { ...(U.tb || {}), v: 'est', e: e.target.value }; render(); }
     if (d.change === 'sellSort') { U.ss = e.target.value; render(); }
     if (d.change === 'taker' && S) { S.lineup.takers = { ...(S.lineup.takers || {}), [d.k]: +e.target.value || null }; save(); render(); }
-    if (d.change === 'presetFor' && S) { S.presetFor = { ...(S.presetFor || {}), [d.k]: e.target.value || null }; const k = G.applyPresetFor(S); save(); render(); if (k) toast(`Time ${G.PRESETS[k]} escalado para o jogo desta semana.`); }
+    if (d.change === 'presetFor' && S) { S.presetFor = { ...(S.presetFor || {}), [d.k]: e.target.value || null }; const k = G.applyPresetFor(S); save(); render(); if (k) toast(`Time ${G.PRESETS[k]} escalado para o próximo jogo.`); }
   });
   // depois de semanas simuladas sem jogo do usuário
   function afterSim(reps) {

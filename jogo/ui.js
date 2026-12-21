@@ -541,6 +541,10 @@
   // (curso, obra e insatisfacao so andam no fim de semana). Passou do calendario, vira a temporada seguinte.
   function dataEm(n) { const w = S.round + n; return w < G.WEEKS ? T.dateLabel(S.year, Math.max(0, w), true) : 'na próxima temporada'; }
   function dataFds(n) { let k = 0; for (let w = S.round; w < G.WEEKS; w++) { if (!G.isMid(w) && ++k >= n) return T.dateLabel(S.year, w, true); } return 'na próxima temporada'; }
+  // Times salvos guardam "ano·Srodada"; na tela vira a data.
+  function salvoEm(v) { const m = /^(\d{4})·S(\d+)$/.exec(v || ''); return m ? T.dateLabel(+m[1], Math.max(0, Math.min(G.WEEKS - 1, +m[2] - 1)), true) + ' de ' + m[1] : (v || ''); }
+  // Resultados da última data jogada, com a data no título.
+  function tituloResultados() { return S.round > 0 ? `Resultados de ${T.dateLabel(S.year, S.round - 1, true)}` : 'Resultados'; }
   function janelaTip() {
     const W = G.WINDOWS, d = w => T.dateLabel(S ? S.year : 2026, w, true);
     return `Janela de transferências: do começo da temporada até ${d(W[0][1])}, e de ${d(W[1][0])} a ${d(W[1][1])}. Fora dela dá para olhar e negociar, mas nada fecha.`;
@@ -689,7 +693,7 @@
 
   function pressCard() {
     const pz = S.life && S.life.presser; if (!pz || pz.week !== S.round) return '';
-    return `<section class="card press" id="press"><div class="head"><h2><span class="inf-ic">${IC_MIC}</span>Coletiva de imprensa${hint('Uma pergunta por semana, no máximo. Cada resposta tem efeito imediato; algumas viram promessa que a diretoria e o elenco cobram depois. Se não responder, a assessoria dá uma resposta neutra.')}</h2></div>
+    return `<section class="card press" id="press"><div class="head"><h2><span class="inf-ic">${IC_MIC}</span>Coletiva de imprensa${hint('No máximo uma pergunta a cada fim de semana. Cada resposta tem efeito imediato; algumas viram promessa que a diretoria e o elenco cobram depois. Se não responder, a assessoria dá uma resposta neutra.')}</h2></div>
       <p class="quote">“${esc(pz.q)}”</p>
       <div class="stack" style="gap:8px">${pz.opts.map((o, i) => `<button class="opt" data-act="press" data-i="${i}"><b>${esc(o.l)}</b>${o.effTxt ? `<span class="small muted">Agora: ${esc(o.effTxt)}.</span>` : ''}${o.promTxt ? `<span class="small">${esc(o.promTxt)}</span>` : ''}</button>`).join('')}</div></section>`;
   }
@@ -701,7 +705,7 @@
       <div class="stack" style="gap:8px">${ev.opts.map((o, i) => `<button class="opt" data-act="evento" data-i="${i}"><b>${esc(o.l)}</b><span class="small muted">${esc(o.effTxt)}</span></button>`).join('')}</div></section>`;
   }
   function promiseLine(pr) {
-    const st = pr.kind === 'win' ? 'no jogo desta semana' : pr.kind === 'unbeaten' ? `faltam ${pr.left} ${plural(pr.left, 'jogo', 'jogos')}` : pr.kind === 'youth' || pr.kind === 'starter' ? `${pr.got} de ${pr.need} · restam ${pr.games} ${plural(pr.games, 'jogo', 'jogos')}` : pr.kind === 'sign' ? `até ${T.dateLabel(S.year, G.WINDOWS[S.round <= G.WINDOWS[0][1] ? 0 : 1][1], true)}` : 'no fim da temporada';
+    const st = pr.kind === 'win' ? 'no próximo jogo' : pr.kind === 'unbeaten' ? `faltam ${pr.left} ${plural(pr.left, 'jogo', 'jogos')}` : pr.kind === 'youth' || pr.kind === 'starter' ? `${pr.got} de ${pr.need} · restam ${pr.games} ${plural(pr.games, 'jogo', 'jogos')}` : pr.kind === 'sign' ? `até ${T.dateLabel(S.year, G.WINDOWS[S.round <= G.WINDOWS[0][1] ? 0 : 1][1], true)}` : 'no fim da temporada';
     return `<li><b>${esc(pr.txt.charAt(0).toUpperCase() + pr.txt.slice(1))}</b><span class="tiny muted">${st}</span></li>`;
   }
   function promisesCard() {
@@ -810,7 +814,7 @@
         const leftIsMe = fx.mt.h === me(); const pct = Math.max(15, Math.min(85, 50 + (ms - os) * 4));
         const lvl = S.coach.level; const oc = club(fx.opp);
         const exp = E.aiMentality(os - ms, !fx.home);
-        const scout = lvl >= 2 ? `<div class="scout"><b>Análise do rival:</b> ${oc.formation}, deve vir ${E.MENT[exp].label.toLowerCase()}.</div>` : `<div class="scout">Análise do rival libera no nível 2.</div>`;
+        const scout = lvl >= G.NIVEL.analise ? `<div class="scout"><b>Análise do rival:</b> ${oc.formation}, deve vir ${E.MENT[exp].label.toLowerCase()}.</div>` : `<div class="scout">Análise do rival libera no nível ${G.NIVEL.analise}.</div>`;
         const issues = S.lineup.slots.map(id => S.players[id]).filter(p => !p || p.club !== me() || p.inj > 0 || p.sus > 0).length;
         const first = S.round === 0 && S.year === 2026 && !S.tipSeen;
         let tieInfo = '';
@@ -840,13 +844,13 @@
         if (pend) c1 += sponsorCard();
       } else {
         const nx = G.nextUserWeek(S, S.round + 1);
-        c1 += `<section class="hero" aria-label="Semana sem jogo"><div class="inner">
+        c1 += `<section class="hero" aria-label="Data sem jogo"><div class="inner">
           <div class="row between"><span class="eyebrow">${T.dateLabel(S.year, S.round)} de ${S.year}</span><span class="tag" style="background:rgba(0,0,0,.3);color:#fff">Sem jogo</span></div>
           <p style="margin:6px 0 0;font-size:17px">${esc(club(me()).name)} não joga nesta data.</p>
           ${nx ? `<div class="scout"><b>Próximo jogo:</b> ${esc(nx.fx.label)}, ${nx.fx.neutral ? 'em campo neutro' : nx.fx.isHome ? 'em casa' : 'fora'}, contra o ${esc(club(nx.fx.opp).name)}, ${T.dateLabel(S.year, nx.w)}.</div>` : `<div class="scout">Seu time não tem mais jogos nesta temporada. Os outros campeonatos seguem até ${T.dateLabel(S.year, G.WEEKS - 1)}.</div>`}
           <button class="btn gold big block" data-act="skipWeek" ${tipA('Joga a data dos outros clubes. Na virada do mês entram a cota de TV, a folha e o patrocínio.')}>Avançar uma data</button>
-          ${nx && nx.w > S.round + 1 ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula todas as semanas até o próximo jogo do seu time.')}>Avançar até o próximo jogo (${nx.w - S.round} ${plural(nx.w - S.round, 'data', 'datas')})</button>` : ''}
-          ${!nx ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula as semanas restantes e mostra o fim da temporada.')}>Simular até o fim da temporada</button>` : ''}
+          ${nx && nx.w > S.round + 1 ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula todas as datas até o próximo jogo do seu time. Para antes se chegar evento ou proposta.')}>Avançar até o próximo jogo (${nx.w - S.round} ${plural(nx.w - S.round, 'data', 'datas')})</button>` : ''}
+          ${!nx ? `<button class="btn block" style="background:rgba(0,0,0,.25);border-color:transparent;color:#fff" data-act="skipTo" ${tipA('Simula as datas restantes e mostra o fim da temporada.')}>Simular até o fim da temporada</button>` : ''}
         </div></section>`;
         c1 += pendCard() + eventCard();
         if (pend) c1 += sponsorCard();
@@ -966,6 +970,7 @@
     return `<section class="card stack" style="max-width:640px;margin:0 auto">
       <div class="eyebrow">Fim de linha</div><h2 style="font-size:40px">Você foi demitido</h2>
       <p>A diretoria perdeu a paciência: o ultimato venceu sem o time sair do buraco. Seu nível e suas conquistas continuam com você.</p>
+      <p class="small muted" style="margin:0">Técnico demitido recomeça um degrau abaixo: só chamam clubes com pelo menos ${G.QUEDA_DEMISSAO} pontos a menos de força que o ${esc(club(me()).name)} (${Math.round(G.strength(S, me()))}), ou clubes da série de baixo.</p>
       <div class="eyebrow">Propostas recebidas</div>
       ${offers.map(id => `<button class="club-card" data-act="takeJob" data-id="${id}">${badge(id)}<span><b>${esc(club(id).name)}</b><span class="small muted">${DIVN[club(id).div]} · força ${Math.round(G.strength(S, id))}</span></span></button>`).join('')}
     </section>`;
@@ -988,11 +993,11 @@
   }
   function presetsCard() {
     const pr = S.presets || {}; const pf = S.presetFor || {};
-    const rows = Object.entries(G.PRESETS).map(([k, l]) => { const p = pr[k]; return `<div class="pr-row"><span><b>${l}</b><span class="tiny muted">${p ? `${p.formation} · salvo em ${p.saved.replace('·', ', semana ').replace('S', '')}` : 'vazio'}</span></span><span class="row nowrap" style="gap:6px"><button class="btn" data-act="presetSave" data-k="${k}" ${tipA(`Guarda a escalação atual (formação, titulares, banco, postura e cobradores) como "${l}".`)}>Salvar atual</button><button class="btn ${p ? 'primary' : ''}" data-act="presetLoad" data-k="${k}" ${p ? '' : 'disabled'} ${tipA(`Troca a escalação atual pelo time "${l}". Quem saiu do clube é substituído pelo melhor da posição.`)}>Usar</button></span></div>`; }).join('');
+    const rows = Object.entries(G.PRESETS).map(([k, l]) => { const p = pr[k]; return `<div class="pr-row"><span><b>${l}</b><span class="tiny muted">${p ? `${p.formation} · salvo em ${salvoEm(p.saved)}` : 'vazio'}</span></span><span class="row nowrap" style="gap:6px"><button class="btn" data-act="presetSave" data-k="${k}" ${tipA(`Guarda a escalação atual (formação, titulares, banco, postura e cobradores) como "${l}".`)}>Salvar atual</button><button class="btn ${p ? 'primary' : ''}" data-act="presetLoad" data-k="${k}" ${p ? '' : 'disabled'} ${tipA(`Troca a escalação atual pelo time "${l}". Quem saiu do clube é substituído pelo melhor da posição.`)}>Usar</button></span></div>`; }).join('');
     const auto = Object.entries(G.PRESET_COMP).map(([c, l]) => `<label class="tk-row"><span>${l}</span><select class="txt" data-change="presetFor" data-k="${c}" aria-label="Time automático no ${l}"><option value="">Não trocar</option>${Object.entries(G.PRESETS).map(([k, n]) => `<option value="${k}" ${pf[c] === k ? 'selected' : ''} ${pr[k] ? '' : 'disabled'}>${n}</option>`).join('')}</select></label>`).join('');
     return `<section class="card"><div class="head"><h2>Times salvos${hint('Guarde até 3 escalações e escolha qual entra sozinha em cada competição. Ex.: reservas no Estadual, titulares no Brasileiro.')}</h2>${S.lineupFrom ? `<span class="tag blue">Em uso: ${G.PRESETS[S.lineupFrom]}</span>` : ''}</div>
       <div class="pr">${rows}</div>
-      <div class="eyebrow" style="margin-top:14px">Usar automaticamente${hint('No começo da semana de cada jogo, o time escolhido entra sozinho para aquela competição. Você ainda pode mexer antes de jogar.')}</div>
+      <div class="eyebrow" style="margin-top:14px">Usar automaticamente${hint('Na data de cada jogo, o time escolhido entra sozinho para aquela competição. Você ainda pode mexer antes de jogar.')}</div>
       <div class="tk" style="margin-top:6px">${auto}</div></section>`;
   }
 
@@ -1208,11 +1213,11 @@
         // Seu jogador: primeiro o que se faz com quem fica (comparar, braçadeira, contrato); vender fica recolhido.
         const rival = myPlayers().filter(x => x.id !== p.id && x.pos === p.pos).sort((a, b) => b.ovr - a.ovr)[0];
         const cap = (S.lineup.takers || {}).cap === p.id;
-        return `<div class="row" style="margin-top:16px;gap:8px">${rival ? `<button class="btn primary" data-act="cmpPar" data-pid="${p.id}" data-o="${rival.id}" ${tipA(`Põe ${esc(p.n)} e ${esc(rival.n)} lado a lado: nota, atributos e números da temporada.`)}>Comparar com ${esc(shortN(rival.n))}</button>` : ''}${cap ? '<span class="tag gold">Capitão</span>' : `<button class="btn" data-act="fazCapitao" data-pid="${p.id}" ${tipA('Capitão dá até +3 de moral durante o jogo e 8% menos cartões. Troca em Elenco, Cobradores.')}>Fazer capitão</button>`}</div>
-      <p class="tiny muted" style="margin:8px 0 0">Contrato até ${S.year + (p.contract || 2)}. No fim ele renova sozinho, com salário de mercado para a nota que tiver.</p>
-      <details class="more" style="margin-top:10px"><summary>${p.listed ? 'Anunciado para venda' : 'Vender ou anunciar'}</summary>
-        <div class="row" style="margin-top:10px;gap:8px"><button class="btn" data-act="listToggle" data-pid="${p.id}" ${tipA(p.listed ? 'Tira o jogador da lista de venda: para de receber propostas.' : 'Avisa o mercado. Com a janela aberta, chegam propostas a cada rodada; você responde em Mercado, aba Vender.')}>${p.listed ? 'Tirar da venda' : 'Pôr à venda'}</button>${w ? `<button class="btn danger" data-act="quickSell" data-pid="${p.id}" ${tipA('Vende na hora por 75% do valor de mercado.')}>Venda rápida · ${fmt(Math.round(v * 0.75 / 10000) * 10000)}</button>` : ''}</div>
-        <p class="tiny muted" style="margin:8px 0 0">${p.listed ? 'Clubes interessados mandam propostas na próxima data.' : 'À venda, ele recebe propostas a cada fim de semana com a janela aberta.'}${w ? '' : ' A janela está fechada: vendas só fecham quando abrir.'}</p></details>`;
+        const vender = `<button class="btn" data-act="listToggle" data-pid="${p.id}" ${tipA(p.listed ? 'Tira o jogador da lista de venda: para de receber propostas.' : 'Avisa o mercado. Com a janela aberta, chegam propostas a cada rodada; você responde em Mercado, aba Vender.')}>${p.listed ? 'Tirar da venda' : 'Pôr à venda'}</button>`;
+        return `<div class="row" style="margin-top:16px;gap:8px">${rival ? `<button class="btn primary" data-act="cmpPar" data-pid="${p.id}" data-o="${rival.id}" ${tipA(`Põe ${esc(p.n)} e ${esc(rival.n)} lado a lado: nota, atributos e números da temporada.`)}>Comparar com ${esc(shortN(rival.n))}</button>` : ''}${cap ? '<span class="tag gold">Capitão</span>' : `<button class="btn" data-act="fazCapitao" data-pid="${p.id}" ${tipA('Capitão dá até +3 de moral durante o jogo e 8% menos cartões. Troca em Elenco, Cobradores.')}>Fazer capitão</button>`}${vender}</div>
+      <p class="tiny muted" style="margin:8px 0 0">Contrato até ${S.year + (p.contract || 2)}. No fim ele renova sozinho, com salário de mercado para a nota que tiver. ${p.listed ? 'Anunciado: clubes interessados mandam propostas na próxima data.' : 'À venda, ele recebe propostas a cada fim de semana com a janela aberta.'}${w ? '' : ' A janela está fechada: vendas só fecham quando abrir.'}</p>
+      ${w ? `<details class="more" style="margin-top:10px"><summary>Venda rápida: sai hoje por 75% do valor</summary>
+        <div class="row" style="margin-top:10px;gap:8px"><button class="btn danger" data-act="quickSell" data-pid="${p.id}" ${tipA('Vende na hora por 75% do valor de mercado.')}>Vender agora · ${fmt(Math.round(v * 0.75 / 10000) * 10000)}</button></div></details>` : ''}`;
       })() : ''}`;
   }
 
@@ -1234,7 +1239,7 @@
       body = `<section class="card row between" style="gap:10px"><span class="small muted">Estaduais com os clubes das quatro séries; estados com mais de 8 clubes têm uma segunda divisão.</span><label class="sr" for="est-sel">Escolher estadual</label><select id="est-sel" class="txt" data-change="estSel" style="max-width:260px">${opts}</select></section>`
         + tableCard(key, e.name)
         + (e.final ? tiesCard('Final', [e.final], { note: 'jogo único' }) : '')
-        + gamesCard('Resultados da semana', (S.results || []).filter(g => g.key === key || (g.comp === 'EST' && SC.est[key].ids.includes(g.h))), true);
+        + gamesCard(tituloResultados(), (S.results || []).filter(g => g.key === key || (g.comp === 'EST' && SC.est[key].ids.includes(g.h))), true);
     } else if (tb.v === 'cont') body = contView();
     else body = cupView();
     return `<div class="stack" style="max-width:980px;margin:0 auto">
@@ -1246,18 +1251,18 @@
     const now = G.weekFixtures(S);
     if (d === 'A' || d === 'B') {
       out += tableCard(d, `${DIVN[d]} ${S.year}`);
-      out += `<div class="grid g2">${gamesCard('Resultados da última semana', (S.results || []).filter(g => g.comp === d), true)}${gamesCard('Jogos desta semana', now.filter(g => g.comp === d), false)}</div>`;
+      out += `<div class="grid g2">${gamesCard(tituloResultados(), (S.results || []).filter(g => g.comp === d), true)}${gamesCard(`Jogos de ${T.dateLabel(S.year, S.round, true)}`, now.filter(g => g.comp === d), false)}</div>`;
     } else if (d === 'C') {
       if (SC.cf) out += tiesCard('Série C · final', [SC.cf], { note: 'ida e volta' });
       if (SC.cq) out += `<div class="grid g2">${tableCard('CQA')}${tableCard('CQB')}</div>`;
       out += tableCard('C', `Série C ${S.year} · 1ª fase`);
-      out += `<div class="grid g2">${gamesCard('Resultados da última semana', (S.results || []).filter(g => g.comp === 'C'), true)}${gamesCard('Jogos desta semana', now.filter(g => g.comp === 'C'), false)}</div>`;
+      out += `<div class="grid g2">${gamesCard(tituloResultados(), (S.results || []).filter(g => g.comp === 'C'), true)}${gamesCard(`Jogos de ${T.dateLabel(S.year, S.round, true)}`, now.filter(g => g.comp === 'C'), false)}</div>`;
     } else {
       const key = gkey || 'D1';
       out += `<section class="card"><div class="head"><h2>Série D ${S.year}${hint('96 clubes em 16 grupos regionais de 6. Os 4 primeiros de cada grupo vão ao mata-mata de ida e volta; os 4 semifinalistas sobem para a Série C.')}</h2></div><div class="chips wrap">${SC.dgroups.map(k => `<button class="chip" data-act="tbGroup" data-v="${k}" aria-pressed="${k === key}">Grupo ${k.slice(1)}</button>`).join('')}</div></section>`;
       out += tableCard(key);
       for (let i = SC.dko.length - 1; i >= 0; i--) out += tiesCard('Série D · ' + T.D_KO[i].name, SC.dko[i], { note: 'ida e volta' });
-      out += gamesCard('Resultados da última semana', (S.results || []).filter(g => g.comp === 'D' && (g.key === key || !g.key)), true);
+      out += gamesCard(tituloResultados(), (S.results || []).filter(g => g.comp === 'D' && (g.key === key || !g.key)), true);
     }
     return out;
   }
@@ -1344,7 +1349,7 @@
         const line = loan ? `${esc(b.name)} pede emprestado · paga ${Math.round(o.share * 100)}% do salário${o.obligation ? ` · compra obrigatória de <b class="gold-c">${fmt(o.buyFee)}</b>` : ' · volta no fim da temporada'}` : `${esc(b.name)} oferece <b class="gold-c">${fmt(o.fee)}</b>`;
         return `<div class="pcard"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${line} · ${wk <= 1 ? 'vale só para a próxima data' : `vale até ${dataEm(wk - 1)}`}</span></div><div class="pc-act"><button class="btn primary" data-act="offerAccept" data-id="${o.id}" ${w.open ? '' : 'disabled'}>Aceitar</button><button class="btn" data-act="offerRefuse" data-id="${o.id}">Recusar</button></div></div>
           ${!loan ? `<details class="more"><summary>${Math.round(o.fee / o.value * 100)}% do valor de mercado (${fmt(o.value)}) · ver motivos e pedir mais</summary><div class="rchips">${reasonChips(o.reasons || [])}</div><div class="row" style="gap:4px;margin-top:8px"><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="-1" aria-label="Pedir menos">−</button><button class="btn" data-act="offerCounter2" data-id="${o.id}" data-ask="${ask}" ${w.open ? '' : 'disabled'} ${tipA('O comprador tem um teto que você não vê: até ele, fecha; acima, ele melhora uma vez ou desiste.')}>Pedir ${fmt(ask)}</button><button class="btn ghost" data-act="cntStep" data-id="${o.id}" data-v="1" aria-label="Pedir mais">+</button></div></details>` : ''}
-          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar ou deixar vencer deixa ele insatisfeito até ${dataFds(8)}.</p>` : p.listed && !loan ? '<p class="tiny muted" style="margin:6px 0 0">Se vencer sem resposta, ele sai da lista de venda.</p>' : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% por 4 semanas.</p>` : ''}</div>`;
+          ${o.wants ? `<p class="tiny" style="margin:6px 0 0;color:var(--alerta)">${esc(p.n)} quer ir: recusar ou deixar vencer deixa ele insatisfeito até ${dataFds(8)}.</p>` : p.listed && !loan ? '<p class="tiny muted" style="margin:6px 0 0">Se vencer sem resposta, ele sai da lista de venda.</p>' : ''}${p.id === idolId ? `<p class="tiny muted" style="margin:6px 0 0">${esc(p.n)} é o ídolo da torcida: sem ele a loja perde o pico do ídolo${idolPct > 0 ? ` (${idolPct}%)` : ''} e esfria 12% até ${dataFds(4)}.</p>` : ''}</div>`;
       }).join('');
       const mine = myPlayers().filter(p => !p.loan || p.loan.owner === me());
       const xi = new Set(S.lineup.slots || []); const canSell = Math.max(0, myPlayers().length - 18);
@@ -1357,7 +1362,7 @@
       const groups = [['G', 'Goleiros'], ['D', 'Defensores'], ['M', 'Meio-campistas'], ['A', 'Atacantes']];
       const inPos = {}; mine.forEach(p => { inPos[p.pos] = (inPos[p.pos] || 0) + 1; });
       const card = p => { const v = E.valueFor(p.ovr, p.age, p.pos); const q = Math.round(v * 0.8 / 10000) * 10000; const ask = U.qs === p.id;
-        return `<div class="pcard ${xi.has(p.id) ? 'tit' : ''}"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${E.POS_NAME[p.pos]} · ${p.age} anos · ${inPos[p.pos]} na posição${p.unhappy > 0 ? ' · <span class="neg-c">insatisfeito</span>' : ''}</span><span class="row" style="gap:6px;margin-top:2px">${xi.has(p.id) ? '<span class="tag blue">Titular</span>' : ''}${p.id === idolId ? '<span class="tag gold" data-tip="Camisa mais vendida do clube. Vender esfria a loja por algumas semanas.">Ídolo</span>' : ''}${p.listed ? '<span class="tag gold">Anunciado</span>' : ''}${(p.contract || 2) <= 1 ? '<span class="tag bad">Contrato acabando</span>' : ''}</span></div></div>
+        return `<div class="pcard ${xi.has(p.id) ? 'tit' : ''}"><div class="pc-top">${ovr(p.ovr)}<div class="pc-who"><b>${esc(p.n)}</b><span class="small muted">${E.POS_NAME[p.pos]} · ${p.age} anos · ${inPos[p.pos]} na posição${p.unhappy > 0 ? ' · <span class="neg-c">insatisfeito</span>' : ''}</span><span class="row" style="gap:6px;margin-top:2px">${xi.has(p.id) ? '<span class="tag blue">Titular</span>' : ''}${p.id === idolId ? '<span class="tag gold" data-tip="Camisa mais vendida do clube. Vender esfria a loja por um tempo.">Ídolo</span>' : ''}${p.listed ? '<span class="tag gold">Anunciado</span>' : ''}${(p.contract || 2) <= 1 ? '<span class="tag bad">Contrato acabando</span>' : ''}</span></div></div>
           <div class="pc-bot"><span><b class="pos-c num">${fmt(q)}</b> <span class="small muted">vale ${fmt(v)}</span></span>${ask ? `<span class="row nowrap" style="gap:6px"><button class="btn danger" data-act="quickYes" data-pid="${p.id}">Vender por ${fmt(q)}</button><button class="btn ghost" data-act="quickNo">Voltar</button></span>` : `<span class="row nowrap" style="gap:6px"><button class="btn ghost" data-act="listQuick" data-pid="${p.id}" ${tipA(p.listed ? 'Tira do anúncio.' : 'Anuncia o jogador: chegam mais propostas, mas o mercado sabe que você quer vender (−10%).')}>${p.listed ? 'Tirar anúncio' : 'Anunciar'}</button><button class="btn" data-act="quickAsk" data-pid="${p.id}" ${w.open && canSell ? '' : 'disabled'} ${tipA('Venda rápida: um clube da sua série leva na hora e paga 80% do valor.')}>Vender</button></span>`}</div></div>`; };
       const listHtml = groups.map(([g, l]) => { const ps = list.filter(p => E.GROUP[p.pos] === g); return ps.length ? `<h3 class="grp">${l} <span class="muted">${ps.length}</span></h3>${ps.map(card).join('')}` : ''; }).join('');
       body = `<section class="card"><div class="head"><h2>Propostas recebidas${hint('Ofertas de outros clubes por jogadores seus, de compra ou de empréstimo. Em cada uma dá para ver os motivos do valor e pedir mais.')}</h2></div>${offs || '<p class="small muted" style="margin:0">Nenhuma proposta agora. Jogadores anunciados recebem mais ofertas; quem joga pouco recebe pedidos de empréstimo.</p>'}</section>
@@ -1438,10 +1443,10 @@
   // ---------- estrutura do clube: CT, base, estádio e loja ----------
   const dec = (v, n = 1) => v.toLocaleString('pt-BR', { minimumFractionDigits: n, maximumFractionDigits: n });
   const INFRA_TIP = {
-    ct: 'Centro de Treinamento. Cada nível acima do 1 recupera mais condição por semana, aumenta a chance de evolução dos jovens e encurta lesões. Tem manutenção mensal.',
+    ct: 'Centro de Treinamento. Cada nível acima do 1 recupera mais condição por rodada, aumenta a chance de evolução dos jovens e encurta lesões. Tem manutenção mensal.',
     base: `Categorias de base. Em cada peneira (uma no início da temporada e outra no meio do ano) chegam garotos de 16 e 17 anos. Nível maior traz mais garotos, nota inicial maior e potencial mais preciso.`,
     estadio: 'Estádio. O preço do ingresso muda o público e a renda. Casa cheia empurra o time. Ampliação soma lugares e só rende se o estádio costuma lotar.',
-    loja: 'Loja oficial. Vende camisas toda semana sozinha: o tamanho da torcida, a fase do time, os grandes momentos e o ídolo do elenco decidem quanto. O lucro cai no caixa toda semana.',
+    loja: 'Loja oficial. Vende camisas sozinha a cada fim de semana: o tamanho da torcida, a fase do time, os grandes momentos e o ídolo do elenco decidem quanto. O lucro cai no caixa na mesma hora.',
   };
   const INFRA_IC = {
     ct: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18M5 20V9l7-5 7 5v11M10 20v-5h4v5"/></svg>',
@@ -1483,7 +1488,7 @@
       if (fill >= 0.85) return veredito('sim', `Seu estádio enche ${Math.round(fill * 100)}% em média: fica gente de fora, e mais lugares viram mais renda nos jogos em casa.`);
       return veredito('nao', `Seu estádio enche só ${Math.round(fill * 100)}% em média: mais lugares não trazem renda agora, e ainda somam ${fmt(dMaint)}/mês de manutenção.`);
     }
-    if (k === 'ct') return veredito('talvez', `Não volta em dinheiro direto: rende se você usa o elenco, com mais condição por semana, menos lesão e jovens evoluindo. Soma ${fmt(dMaint)}/mês de manutenção.`);
+    if (k === 'ct') return veredito('talvez', `Não volta em dinheiro direto: rende se você usa o elenco, com mais condição por rodada, menos lesão e jovens evoluindo. Soma ${fmt(dMaint)}/mês de manutenção.`);
     if (k === 'base') return veredito('talvez', `Retorno a médio prazo: mais garotos e melhores nas peneiras, para usar ou vender. Soma ${fmt(dMaint)}/mês de manutenção.`);
     return '';
   }
@@ -1532,7 +1537,7 @@
     const f = lv => ({ rec: 1.5 * (lv - 1), evo: 1 + 0.08 * (lv - 1), inj: 10 * (lv - 1) });
     const a = f(l), b = to ? f(to) : null; const mx = f(5);
     return infraCard('ct',
-      barRow('Recuperação extra', 'Condição a mais que cada jogador seu recupera por semana, além da recuperação normal.', '+' + dec(a.rec) + '/sem', b && '+' + dec(b.rec) + '/sem', a.rec / mx.rec, b && b.rec / mx.rec)
+      barRow('Recuperação extra', 'Condição a mais que cada jogador seu recupera por rodada, além da recuperação normal.', '+' + dec(a.rec) + '/sem', b && '+' + dec(b.rec) + '/sem', a.rec / mx.rec, b && b.rec / mx.rec)
       + barRow('Chance de evolução', 'Multiplica a chance de jogadores de até 23 anos subirem a nota depois de boas atuações.', '×' + dec(a.evo, 2), b && '×' + dec(b.evo, 2), (a.evo - 1) / (mx.evo - 1), b && (b.evo - 1) / (mx.evo - 1))
       + barRow('Lesões', 'Quanto encolhe o tempo de recuperação de uma lesão.', a.inj ? a.inj + '% mais curtas' : 'normais', b && b.inj + '% mais curtas', a.inj / mx.inj, b && b.inj / mx.inj)
       + costRow('ct', l, to));
@@ -1573,10 +1578,10 @@
     const inf = G.infra(S); const li = G.lojaInfo(S); const l = inf.loja; const to = l < 5 ? l + 1 : null;
     const sg = v => `<span class="${v > 0 ? 'pos-c' : v < 0 ? 'neg-c' : 'muted'}">${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v)}%</span>`;
     const fase = Math.round(li.fase * 100);
-    const moments = li.boosts.length ? li.boosts.map(b => `<li><span>${esc(b.txt)}</span><span class="nowrap">${sg(b.pct)} <span class="tiny muted">· ${b.w} ${plural(b.w, 'semana', 'semanas')}</span></span></li>`).join('') : '<li class="muted"><span>Nenhum agora. Títulos, classificações, clássicos vencidos e reforços de peso criam picos.</span></li>';
+    const moments = li.boosts.length ? li.boosts.map(b => `<li><span>${esc(b.txt)}</span><span class="nowrap">${sg(b.pct)} <span class="tiny muted">· até ${dataFds(b.w)}</span></span></li>`).join('') : '<li class="muted"><span>Nenhum agora. Títulos, classificações, clássicos vencidos e reforços de peso criam picos.</span></li>';
     return infraCard('loja',
       txtRow('Camisa', 'Preço da camisa oficial na sua série e quanto fica para o clube em cada uma.', `<b class="num">R$ ${li.price} <span class="muted">· lucro R$ ${li.profit}</span></b>`)
-      + txtRow('Por semana', 'Camisas que a torcida compra por semana agora e o lucro que isso deixa no caixa.', `<b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`)
+      + txtRow('Por fim de semana', 'Camisas que a torcida compra a cada fim de semana agora e o lucro que isso deixa no caixa.', `<b class="num">${li.demand.toLocaleString('pt-BR')} · <span class="pos-c">+${fmt(li.weekProfit)}</span></b>`)
       + barRow('Pontos de venda', 'Cada nível vende 35% a mais que o nível 1.', '×' + dec(li.lv, 2), to && '×' + dec(1 + 0.35 * (to - 1), 2), (li.lv - 1) / 1.4, to && (1 + 0.35 * (to - 1) - 1) / 1.4)
       + costRow('loja', l, to),
       `<div class="eyebrow" style="margin-top:14px">O que move a venda</div>
@@ -1585,7 +1590,7 @@
          <li><span>Fase do time${hint('Resultados recentes e clima da torcida. Vitórias animam, derrotas esfriam.')}</span>${sg(fase)}</li>
          <li><span>Ídolo${hint('O jogador que mais vende camisa no elenco, pela nota, pelos gols e pelas assistências. Craque acima do padrão da série vende mais; vender o ídolo esfria a torcida.')}</span><span>${li.idol ? `${esc(li.idol.n)} ${sg(li.idol.pct)}` : '–'}</span></li>
        </ul>
-       <div class="eyebrow" style="margin-top:12px">Momentos${hint('Picos de venda com prazo. O efeito diminui a cada semana até acabar.')}</div>
+       <div class="eyebrow" style="margin-top:12px">Momentos${hint('Picos de venda com prazo. O efeito diminui a cada fim de semana até acabar.')}</div>
        <ul class="why">${moments}</ul>`);
   }
   function vEstrutura() {
@@ -1601,7 +1606,7 @@
     const lines = [];
     if (inf.build) lines.push(buildBar(null)); else lines.push(`<p class="small muted" style="margin:0">Nenhuma obra em andamento.</p>`);
     if (np) lines.push(`<div class="row between small" style="margin-top:8px"><span><b>${np} ${plural(np, 'garoto', 'garotos')}</b> na base</span><button class="btn ghost" data-act="goInfra" data-v="inf-base">Ver base</button></div>`);
-    lines.push(`<div class="row between small" style="margin-top:8px"><span><b>Loja:</b> ${li.demand.toLocaleString('pt-BR')} camisas por semana${top ? ` · ${esc(top.txt)} <span class="${top.pct >= 0 ? 'pos-c' : 'neg-c'}">${top.pct >= 0 ? '+' : '−'}${Math.abs(top.pct)}%</span>` : ''}</span><button class="btn ghost" data-act="goInfra" data-v="inf-loja">Ver loja</button></div>`);
+    lines.push(`<div class="row between small" style="margin-top:8px"><span><b>Loja:</b> ${li.demand.toLocaleString('pt-BR')} camisas por fim de semana${top ? ` · ${esc(top.txt)} <span class="${top.pct >= 0 ? 'pos-c' : 'neg-c'}">${top.pct >= 0 ? '+' : '−'}${Math.abs(top.pct)}%</span>` : ''}</span><button class="btn ghost" data-act="goInfra" data-v="inf-loja">Ver loja</button></div>`);
     return `<section class="card"><div class="head"><h2>Estrutura${hint('Obras, base e loja do clube. Tudo fica em Clube > Estrutura.')}</h2><button class="btn ghost" data-act="goInfra" ${tipA('Abre CT, base, estádio e loja.')}>Abrir</button></div>${lines.join('')}</section>`;
   }
   function sheetVerba() {
@@ -1680,7 +1685,7 @@
     return `<section class="card"><div class="head"><h2>Finanças${hint('O que entra e sai todo mês de forma fixa. Bilheteria, bicho, bônus e cotas variam conforme a temporada.')}</h2></div>
       <div class="caixao ${c.cash < 0 ? 'neg' : ''}"><span class="eyebrow">Caixa hoje</span><b class="num">${fmt(c.cash)}</b></div>
       <div class="eyebrow grp">Entra por mês</div>
-      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado por semana, virada em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
+      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado a cada fim de semana, convertida em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
       <div class="eyebrow grp">Sai por mês</div>
       <div class="fin"><span>Folha salarial</span><b class="num neg-c">−${fmt(wb)}</b><span>Manutenção da estrutura</span><b class="num ${maintMes ? 'neg-c' : ''}">${maintMes ? '−' + fmt(maintMes) : 'R$ 0'}</b><span class="tot">Sai por mês</span><b class="tot num neg-c">−${fmt(sai)}</b></div>
       <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. ${c.cash <= 0 ? 'O caixa já está negativo: segure os gastos.' : mesesDeCaixa < 6 ? `O caixa de hoje cobre só ${mesesDeCaixa} ${plural(mesesDeCaixa, 'mês', 'meses')} assim. Segure os gastos.` : `O caixa de hoje cobre ${mesesDeCaixa >= 24 ? 'mais de 2 anos' : mesesDeCaixa + ' meses'} assim, sem contar prêmios.`}`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
@@ -1767,7 +1772,7 @@
           <label class="toggle"><input type="checkbox" data-act="assist" ${S.coach.assist !== false ? 'checked' : ''}><span><b>Auxiliar ajuda nas trocas</b><span class="small muted">Poupa titular esgotado antes do jogo e troca cansados ou lesionados durante a partida (até 3 trocas). A postura é sempre sua.</span></span></label>
           <div class="row" style="margin-top:12px"><button class="btn" data-act="sound" ${tipA('Liga ou desliga os sons do jogo.')}>${U.settings.sound ? IC.sound + ' Som ligado' : IC.mute + ' Som desligado'}</button>
           ${U.confirmNew ? `<button class="btn danger" data-act="newCareerYes">Confirmar: apagar esta carreira</button><button class="btn ghost" data-act="newCareerNo">Cancelar</button>` : `<button class="btn danger" data-act="newCareer" ${tipA('Apaga a carreira deste navegador e começa do zero. Pede confirmação antes.')}>Nova carreira</button>`}</div>
-          <p class="tiny muted" style="margin:10px 0 0">${logado() ? 'O jogo salva sozinho na sua conta depois de cada semana.' : 'O jogo salva sozinho neste navegador depois de cada semana.'}</p></section>
+          <p class="tiny muted" style="margin:10px 0 0">${logado() ? 'O jogo salva sozinho na sua conta depois de cada data.' : 'O jogo salva sozinho neste navegador depois de cada data.'}</p></section>
         ${contaCard()}
         ${(DEV ? crestCard() : '')}
       </div>`;
@@ -2598,7 +2603,7 @@
     if (d.change === 'estSel') { U.tb = { ...(U.tb || {}), v: 'est', e: e.target.value }; render(); }
     if (d.change === 'sellSort') { U.ss = e.target.value; render(); }
     if (d.change === 'taker' && S) { S.lineup.takers = { ...(S.lineup.takers || {}), [d.k]: +e.target.value || null }; save(); render(); }
-    if (d.change === 'presetFor' && S) { S.presetFor = { ...(S.presetFor || {}), [d.k]: e.target.value || null }; const k = G.applyPresetFor(S); save(); render(); if (k) toast(`Time ${G.PRESETS[k]} escalado para o jogo desta semana.`); }
+    if (d.change === 'presetFor' && S) { S.presetFor = { ...(S.presetFor || {}), [d.k]: e.target.value || null }; const k = G.applyPresetFor(S); save(); render(); if (k) toast(`Time ${G.PRESETS[k]} escalado para o próximo jogo.`); }
   });
   // depois de semanas simuladas sem jogo do usuário
   function afterSim(reps) {

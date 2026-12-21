@@ -58,18 +58,23 @@
   // janelas: do início até a 3ª rodada e da 16ª à 21ª rodada do Brasileirão (datas base 0)
   const WINDOWS = [[0, C.ligaWeek(2)], [C.ligaWeek(15), C.ligaWeek(20)]];
   const isMid = w => !!(C.CAL[w] && C.CAL[w].mid);
-  // Curva ~3x mais longa: uma temporada inteira leva ao nível 5; as regalias se espalham por três temporadas.
-  const LEVELS = [0, 300, 900, 1800, 3000, 4500, 6300, 8400, 10800, 13500, 16500];
-  const LEVEL_TITLES = ['Estagiário', 'Auxiliar', 'Interino', 'Efetivado', 'Professor', 'Estrategista', 'Comandante', 'Mestre', 'Lenda', 'Lenda', 'Lenda'];
+  // Curva rápida no começo e lenta depois. Medido em 12/2026 no Node: o período grátis (estadual e 1º turno,
+  // 26 a 38 jogos) rende de 1.300 a 3.000 XP e leva ao nível 5 a 7; a 1ª temporada fecha no 6 a 8; o 10 e o 11
+  // ficam para a 3ª temporada em diante. Antes (até 21/12) o nível 9 chegava no 1º ano; na curva só lenta, o
+  // período grátis parava no nível 3 a 5.
+  const LEVELS = [0, 100, 300, 600, 1000, 1600, 2600, 4200, 6500, 9500, 13500];
+  const LEVEL_TITLES = ['Estagiário', 'Auxiliar', 'Interino', 'Efetivado', 'Professor', 'Estrategista', 'Comandante', 'Mestre', 'Referência', 'Lenda', 'Imortal'];
+  // Em que nível chega cada regalia. As primeiras caem no período grátis; olheiro e peneira de elite, depois.
+  const NIVEL = { analise: 2, peneira: 3, paciencia: 4, conversa: 6, olheiro: 8, elite: 10 };
   // As formacoes nascem todas liberadas: travar tatica so punia quem esta comecando.
   // O nivel passou a dar coisas que somam ao que o tecnico ja tem.
   const UNLOCKS = {
-    2: ['Análise do rival'],
-    3: ['Peneira maior'],
-    4: ['Diretoria mais paciente'],
-    5: ['Bom de conversa'],
-    6: ['Olheiro'],
-    7: ['Peneira de elite']
+    [NIVEL.analise]: ['Análise do rival'],
+    [NIVEL.peneira]: ['Peneira maior'],
+    [NIVEL.paciencia]: ['Diretoria mais paciente'],
+    [NIVEL.conversa]: ['Bom de conversa'],
+    [NIVEL.olheiro]: ['Olheiro'],
+    [NIVEL.elite]: ['Peneira de elite']
   };
   const UNLOCK_TXT = {
     'Análise do rival': 'Antes de cada jogo você vê a formação do adversário e a postura que ele deve usar.',
@@ -81,8 +86,8 @@
   };
   // quanto o tecnico ja conquistou, por nivel
   const bonusNivel = st => { const l = (st.coach && st.coach.level) || 1; return {
-    analise: l >= 2, peneiraExtra: (l >= 3 ? 1 : 0) + (l >= 7 ? 1 : 0), paciencia: l >= 4 ? 1 : 0,
-    desconto: l >= 5 ? 0.94 : 1, olheiro: l >= 6, peneiraNota: l >= 7 ? 2 : 0 }; };
+    analise: l >= NIVEL.analise, peneiraExtra: (l >= NIVEL.peneira ? 1 : 0) + (l >= NIVEL.elite ? 1 : 0), paciencia: l >= NIVEL.paciencia ? 1 : 0,
+    desconto: l >= NIVEL.conversa ? 0.94 : 1, olheiro: l >= NIVEL.olheiro, peneiraNota: l >= NIVEL.elite ? 2 : 0 }; };
   const TICKET = 45;
   // cota de TV relativa entre séries e chance de jogar em casa numa semana (calendário de 58 semanas)
   const DIV_TV = { A: 1, B: 0.45, C: 0.2, D: 0.08 };
@@ -1098,7 +1103,7 @@
     if (p.age <= 23 && p.pot > p.ovr) add('Jovem com potencial', Math.min(20, 2 * (p.pot - p.ovr)));
     const b = st.clubs[buyerId]; const v = mValue(p);
     if (b.cash > v * 5) add('Comprador com muito caixa', 10); else if (b.cash < v * 1.5) add('Comprador com caixa apertado', -10);
-    const wi = windowInfo(st.round); if (wi.open && wi.closesIn <= 1) add('Última semana da janela', 10);
+    const wi = windowInfo(st.round); if (wi.open && wi.closesIn <= 1) add('Janela fechando', 10);
     const luck = Math.round((rng() * 2 - 1) * 7); if (luck) add('Interesse do comprador', luck);
     f = Math.max(0.55, Math.min(1.6, f));
     return { f, reasons };
@@ -1462,7 +1467,7 @@
     else if (k === 'joia') { const p = young; const buyer = strengthRanks(st, 'A').find(id => id !== me && st.clubs[id].cash > 0) || strengthRanks(st, 'A')[0]; const fee = Math.round(E.valueFor(p.ovr, p.age, p.pos) * 1.5 / 10000) * 10000; ev = { k, pid: p.id, buyer, fee, title: `Proposta pela joia`, txt: `${st.clubs[buyer].name} oferece ${fmt(fee)} por ${p.n} (${p.age} anos, ${p.ovr}). É 50% acima do valor de mercado.`, opts: [
       { l: 'Vender', eff: {}, act: 'sell', effTxt: `Caixa +${fmt(fee)}. Moral −2.` },
       { l: 'Recusar e segurar', eff: { moral: 2 }, act: 'keep', effTxt: `Moral +2. ${p.n} fica e pode evoluir.` }] }; }
-    else if (k === 'patrocinador') { const v = Math.round(st.sponsor.per * 1 / 1000) * 1000; ev = { k, title: 'Ação do patrocinador', txt: `${withB(st.sponsor.brand)} quer o elenco num evento de marketing nesta semana e paga ${fmt(v)}.`, opts: [
+    else if (k === 'patrocinador') { const v = Math.round(st.sponsor.per * 1 / 1000) * 1000; ev = { k, title: 'Ação do patrocinador', txt: `${withB(st.sponsor.brand)} quer o elenco num evento de marketing antes do próximo jogo e paga ${fmt(v)}.`, opts: [
       { l: 'Aceitar', eff: { cash: v }, act: 'promo', effTxt: `Caixa +${fmt(v)}. Titulares perdem 8 de condição.` },
       { l: 'Recusar', eff: {}, act: 'none', effTxt: 'Sem efeito.' }] }; }
     else if (k === 'torcida') { ev = { k, title: 'Protesto da torcida', txt: `Depois das derrotas, um grupo de torcedores protesta no CT.`, opts: [
@@ -1470,8 +1475,8 @@
       { l: 'Ignorar', eff: { hype: -0.1 }, act: 'none', effTxt: 'Procura na loja −10%.' },
       { l: 'Pedir paciência na imprensa', eff: { conf: -1, hype: 0.05 }, act: 'none', effTxt: 'Confiança −1, procura na loja +5%.' }] }; }
     else if (k === 'treino') { const p = pick(top.slice(0, 11)); if (!p) return null; ev = { k, pid: p.id, title: 'Pancada no treino', txt: `${p.n} sentiu o tornozelo no treino.`, opts: [
-      { l: 'Poupar por 2 semanas', eff: {}, act: 'rest', effTxt: `${p.n} fica 2 semanas fora.` },
-      { l: 'Infiltração para jogar', eff: {}, act: 'risk', effTxt: `Joga normalmente; 30% de chance de virar lesão de 4 semanas.` }] }; }
+      { l: 'Poupar nas próximas 2 datas', eff: {}, act: 'rest', effTxt: `${p.n} fica fora até ${C.dateLabel(st.year, Math.min(WEEKS - 1, st.round + 2), true)}.` },
+      { l: 'Infiltração para jogar', eff: {}, act: 'risk', effTxt: `Joga normalmente; 30% de chance de virar lesão que tira ele de 4 datas.` }] }; }
     else if (k === 'veterano') { const p = vet; ev = { k, pid: p.id, title: `${p.n} quer jogar`, txt: `${p.n}, ${p.age} anos, cobra mais minutos.`, opts: [
       { l: 'Prometer chances', eff: { moral: 1 }, act: 'promise', effTxt: `Promessa: titular em 2 dos próximos 4 jogos (cumprida: moral +2; quebrada: moral −3).` },
       { l: 'Explicar que é reserva', eff: { moral: -1 }, act: 'none', effTxt: 'Moral −1.' }] }; }
@@ -1500,7 +1505,7 @@
     joia: 'Sem resposta, a proposta vence e o clube desiste.',
     patrocinador: 'Sem resposta, a marca entende como recusa.',
     torcida: 'Sem resposta, o protesto cresce. Procura na loja −10%.',
-    treino: 'Sem resposta, ele joga no sacrifício: 30% de chance de virar lesão de 4 semanas.',
+    treino: 'Sem resposta, ele joga no sacrifício: 30% de chance de virar lesão que tira ele de 4 datas.',
     veterano: 'Sem resposta, ele fica insatisfeito. Moral −1.',
     sondagem: 'Sem resposta, o boato chega à diretoria. Confiança −2.',
     palestra: 'Sem resposta, o convite vai para outro técnico.',
@@ -1554,7 +1559,7 @@
       }
     }
     // lesão escondida da infiltração aparece depois do jogo
-    squadOf(st, st.coach.club).forEach(p => { if (p.injLater) { p.inj = Math.max(p.inj, p.injLater); delete p.injLater; pushNews(st, 'club', `${p.n} piora da lesão e fica ${p.inj} semanas fora.`); } });
+    squadOf(st, st.coach.club).forEach(p => { if (p.injLater) { p.inj = Math.max(p.inj, p.injLater); delete p.injLater; pushNews(st, 'club', `${p.n} piora da lesão e fica fora até ${C.dateLabel(st.year, Math.min(WEEKS - 1, st.round + p.inj), true)}.`); } });
     // fim de janela: promessa de reforço
     if (st.round === WINDOWS[0][1] + 1 || st.round === WINDOWS[1][1] + 1) { const r = checkPromises(st, { windowEnd: true }); if (r.length) report.promises = (report.promises || []).concat(r); }
     // coletiva e evento ignorados expiram
@@ -1916,16 +1921,21 @@
     if (st.coach.club && st.life) { checkLicense(st); st.life.promises = []; st.life.presser = null; st.life.event = null; }
   }
   // propostas depois da demissão: clubes mais fracos da mesma série e os melhores da série de baixo
+  // Demitido cai de patamar de verdade: na Série A a força dos 10 primeiros cabe em 4 pontos, então "4 posições
+  // abaixo" ainda era o mesmo nível (80 contra 79). Agora as propostas da série vêm de clubes com pelo menos
+  // 4 pontos a menos de força, completadas por clubes da série de baixo que não sejam mais fortes que o seu.
+  const QUEDA_DEMISSAO = 4;
   function fireOffers(st) {
     const me = st.coach.club, d = st.clubs[me].div; const order = ['A', 'B', 'C', 'D'];
-    const same = strengthRanks(st, d).filter(id => id !== me); const myIdx = strengthRanks(st, d).indexOf(me);
-    // Demitido cai de patamar: as propostas vêm de clubes ao menos 4 degraus abaixo na força da série.
-    // Antes vinham os clubes logo abaixo (o demitido do Flamengo recebia Palmeiras e Cruzeiro).
-    const abaixo = same.slice(myIdx + 4);
-    const weaker = (abaixo.length >= 2 ? abaixo : same.slice(-2)).slice(0, 2);
+    const minha = strength(st, me);
+    const same = strengthRanks(st, d).filter(id => id !== me);
+    const abaixo = same.filter(id => strength(st, id) <= minha - QUEDA_DEMISSAO).slice(0, 2);
     const low = order[Math.min(3, order.indexOf(d) + 1)];
-    const below = low !== d ? strengthRanks(st, low).slice(0, 1) : same.slice(-1);
-    return weaker.concat(below).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
+    // da série de baixo, só quem não é mais forte que o clube que demitiu
+    const deBaixo = low !== d ? strengthRanks(st, low).filter(id => strength(st, id) <= minha) : [];
+    let lista = abaixo.concat(deBaixo.slice(0, 3 - abaixo.length));
+    if (lista.length < 2) lista = lista.concat(same.slice(-2)); // Série D sem ninguém abaixo: os mais fracos do grupo
+    return lista.filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 3);
   }
 
   function fmt(v) {
@@ -1935,6 +1945,6 @@
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { SILENCIO, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { SILENCIO, NIVEL, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, QUEDA_DEMISSAO, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
