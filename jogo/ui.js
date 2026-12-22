@@ -89,6 +89,8 @@
   // Liga com amigos desligada até o servidor existir: tela que anuncia o que não faz é
   // motivo de recusa na App Store (diretriz 2.1) e frustra quem toca nela.
   const LIGA_ONLINE = false;
+  // estrangeiro leva um x na frente do id; na tela vai so a sigla
+  const siglaDe = id => { const c = club(id); return c && c.div === 'X' ? id.slice(1) : id; };
   function badge(id, cls = '') {
     const c = club(id) || E.CLUBS.find(x => x.id === id);
     const cor = `style="--c1:${c.c1};--c2:${c.c2};color:${txtOn(c.c1)}"`;
@@ -678,8 +680,8 @@
     if (G.sponsorPending(S)) out.push({ t: 'Escolher o patrocinador', prazo: 'antes de avançar', alvo: 'spons' });
     const a = S.market.auction && S.market.auction.status === 'open' ? S.market.auction : null;
     if (a) out.push({ t: `Leilão por ${S.players[a.pid].n}`, prazo: 'acaba em breve', act: 'goAuction' });
-    const n = S.market.offers.length; if (n) out.push({ t: `${n} ${plural(n, 'proposta', 'propostas')} por ${n === 1 ? 'um jogador seu' : 'jogadores seus'}`, prazo: w.open ? `janela fecha ${T.dateLabel(S.year, Math.min(G.WEEKS - 1, S.round + w.closesIn), true)}` : '', act: 'goSell' });
-    if (w.open && w.closesIn <= 2 && !n) out.push({ t: 'Janela de transferências fechando', prazo: `fecha ${T.dateLabel(S.year, Math.min(G.WEEKS - 1, S.round + w.closesIn), true)}`, go: 'mercado' });
+    const n = S.market.offers.length; if (n) out.push({ t: `${n} ${plural(n, 'proposta', 'propostas')} por ${n === 1 ? 'um jogador seu' : 'jogadores seus'}`, prazo: w.open ? `janela fecha ${T.dateLabel(S.year, w.data, true)}` : '', act: 'goSell' });
+    if (w.open && w.closesIn <= 2 && !n) out.push({ t: 'Janela de transferências fechando', prazo: `fecha ${T.dateLabel(S.year, w.data, true)}`, go: 'mercado' });
     return out;
   }
   function pendCard() {
@@ -862,7 +864,7 @@
     const w = G.windowInfo(S.round);
     const offers = S.market.offers.length;
     const a = S.market.auction && S.market.auction.status === 'open' ? S.market.auction : null;
-    const mercadoAviso = `<section class="card"><div class="head"><h2>Mercado${hint(janelaTip())}</h2><span class="tag ${w.open ? 'good' : ''}">${w.open ? `Janela aberta · fecha ${T.dateLabel(S.year, Math.min(G.WEEKS - 1, S.round + w.closesIn), true)}` : w.opensIn ? `Abre ${T.dateLabel(S.year, Math.min(G.WEEKS - 1, S.round + w.opensIn), true)}` : 'Fechada até ' + (S.year + 1)}</span></div>
+    const mercadoAviso = `<section class="card"><div class="head"><h2>Mercado${hint(janelaTip())}</h2><span class="tag ${w.open ? 'good' : ''}">${w.open ? `Janela aberta · fecha ${T.dateLabel(S.year, w.data, true)}` : w.opensIn ? `Abre ${T.dateLabel(S.year, w.data, true)}` : 'Fechada até ' + (S.year + 1)}</span></div>
       ${a ? `<div class="notice warn row between"><span><b>Leilão relâmpago:</b> ${esc(S.players[a.pid].n)} (${posLbl(S.players[a.pid].pos)}, ${S.players[a.pid].ovr})</span><button class="btn gold" data-act="goAuction">Ver leilão</button></div>` : ''}
       ${offers ? `<div class="notice info row between" style="margin-top:8px"><span><b>${offers} ${plural(offers, 'proposta', 'propostas')}</b> por jogadores seus</span><button class="btn" data-act="goSell">Responder</button></div>` : ''}
       ${!a && !offers ? `<p class="small muted" style="margin:0">${w.open ? 'Procure reforços ou coloque jogadores à venda para receber propostas.' : 'Fora da janela você pode olhar o mercado, mas nada fecha.'}</p>` : ''}</section>`;
@@ -1460,7 +1462,7 @@
   // Igual ao cmp, mas para numeros que PIORAM ao subir de nivel (manutencao). Verde so para melhora; custo maior vai em ambar.
   const cmpCost = (now, nxt) => nxt == null || nxt === now ? `<b class="num">${now}</b>` : `<b class="num">${now} <span class="nx-cost">→ ${nxt}</span></b>`;
   // manutenção mensal de um nível de estrutura (a regra guarda o valor por rodada; aqui vira conta de mês)
-  function maintOf(k, l) { const inf = G.infra(S); const D = G.INFRA[k]; return Math.round(inf.ref * D.maint * Math.max(0, l - D.min) * 58 / 12 / 1000) * 1000; }
+  function maintOf(k, l) { const inf = G.infra(S); const D = G.INFRA[k]; return Math.round(G.maintBase(S, k) * D.maint * Math.max(0, l - D.min) * 58 / 12 / 1000) * 1000; }
   // Veredito honesto de "vale a pena" para cada obra. Mostra se o retorno paga o
   // custo e a manutenção extra, ou diz quando a obra nao traz retorno agora.
   function veredito(t, txt) {
@@ -1475,10 +1477,11 @@
     const dMaint = maintOf(k, to) - maintOf(k, inf[k]); // manutenção mensal a mais
     if (k === 'loja') {
       const li = G.lojaInfo(S); const lvNow = 1 + 0.35 * (inf.loja - 1), lvNext = 1 + 0.35 * (to - 1);
-      const ganhoMes = Math.round(li.weekProfit * (lvNext / lvNow - 1) * 58 / 12 / 1000) * 1000;
+      const ganhoMes = Math.round(li.weekProfit * (lvNext / lvNow - 1) * G.FDS_ANO / 12 / 1000) * 1000; // a loja só vende em fim de semana
       const liq = ganhoMes - dMaint;
       if (liq <= 0) return veredito('nao', `Vende cerca de ${fmt(ganhoMes)} a mais por mês, menos que os ${fmt(dMaint)}/mês de manutenção extra. Não se paga hoje.`);
       const meses = Math.ceil(cost / liq);
+      if (meses > 60) return veredito('nao', `Deixa só cerca de ${fmt(liq)}/mês a mais no caixa e levaria mais de cinco anos para se pagar. Guarde o dinheiro.`);
       return veredito(meses <= 18 ? 'sim' : 'talvez', `Deixa cerca de ${fmt(liq)}/mês no caixa já tirando a manutenção. Paga a obra em uns ${meses} ${plural(meses, 'mês', 'meses')}.`);
     }
     if (k === 'estadio') {
@@ -1597,7 +1600,7 @@
     const inf = G.infra(S);
     return `<section class="card"><div class="head"><h2>Estrutura do clube${hint('Obras melhoram o clube de vez, mas custam caixa agora e manutenção todo mês. Só uma obra por vez.')}</h2><span class="small muted">Caixa <b class="num ${club(me()).cash < 0 ? 'neg-c' : ''}">${fmt(club(me()).cash)}</b></span></div>
         ${inf.build ? buildBar(null) : '<p class="small" style="margin:0">Nenhuma obra em andamento. Escolha a próxima abaixo: uma por vez.</p>'}
-        <p class="tiny muted" style="margin:8px 0 0">Manutenção total: ${fmt(G.infraMaint(inf) * 58 / 12)} por mês. Os níveis iniciais são uma estimativa do jogo pelo tamanho do clube, não a estrutura real.</p></section>
+        <p class="tiny muted" style="margin:8px 0 0">Manutenção total: ${fmt(G.infraMaint(S, inf) * 58 / 12)} por mês. Os níveis iniciais são uma estimativa do jogo pelo tamanho do clube, não a estrutura real.</p></section>
       <div class="grid g2">${ctCard()}${baseCard()}${estadioCard()}${lojaCard()}</div>`;
   }
   function centralClubCard() {
@@ -1670,7 +1673,7 @@
   function financasResumo() {
     const c = club(me()); const wb = G.wageBill(S, me()); const inf = G.infra(S); const sp = S.sponsor;
     const lojaMes = Math.round((inf.salesWk || 0) * 58 / 12 / 1000) * 1000;
-    const maintMes = Math.round(G.infraMaint(inf) * 58 / 12 / 1000) * 1000;
+    const maintMes = Math.round(G.infraMaint(S, inf) * 58 / 12 / 1000) * 1000;
     const spPer = sp ? sp.per : 0;
     // Bilheteria entra na conta: média dos últimos jogos em casa vezes os jogos em casa até o fim do mês.
     const gates = S.finance.filter(f => f.type === 'gate' && (f.y || S.year) === S.year).slice(0, 5).map(f => f.amount);
@@ -1944,9 +1947,9 @@
     return `<div class="match">
       <div class="comp-lbl">${esc(m.fx ? m.fx.label : '')}</div>
       <div class="score" id="score"><div class="sb">
-        <div class="t">${badge(h)}<span>${esc(club(h).name)}</span></div>
+        <div class="t">${badge(h)}<span class="nome">${esc(club(h).name)}</span><b class="sig-sm" aria-hidden="true">${siglaDe(h)}</b></div>
         <div class="g num" id="sc">${m.score[0]} × ${m.score[1]}</div>
-        <div class="t away"><span>${esc(club(a).name)}</span>${badge(a)}</div></div>
+        <div class="t away"><b class="sig-sm" aria-hidden="true">${siglaDe(a)}</b><span class="nome">${esc(club(a).name)}</span>${badge(a)}</div></div>
         <div class="clock"><span id="clk">0'</span><span>·</span><span id="ments"></span></div>
         <div class="prog"><i id="prog" style="width:0%"></i><span id="marks"></span></div></div>
       <div class="match-layout">
@@ -1978,7 +1981,7 @@
   function updateMatchUI(newEvents = []) {
     const m = U.match; if (!m || U.view !== 'match') return;
     const us = m.userSide;
-    { const mp = document.getElementById('mp'); if (mp && !mp.querySelector('.pl')) pitchPlayers(); }
+    { const mp = document.getElementById('mp'); if (mp) syncPitch(); }
     const $ = id => document.getElementById(id);
     const sc = $('sc'); if (!sc) return;
     sc.textContent = `${m.score[0]} × ${m.score[1]}`;
@@ -1995,7 +1998,8 @@
   }
 
   // Estatisticas em linhas, como transmissao de TV. Serve a partida ao vivo e a tela de fim de jogo.
-  // poss e a posse do lado 0, de 0 a 1. us diz qual lado e o do jogador, para destacar a coluna dele.
+  // poss e a posse do lado 0, de 0 a 1. us diz qual lado e o do jogador: a coluna e a parte da barra dele ficam
+  // na mesma cor. Numero igual dos dois lados (0 a 0 incluido) divide a barra no meio.
   function cmpStats(lado, poss, us) {
     const p0 = Math.round(poss * 100);
     const linhas = [
@@ -2005,7 +2009,7 @@
       ['Gols esperados', dec1(lado[0].xg), dec1(lado[1].xg), lado[0].xg / Math.max(0.01, lado[0].xg + lado[1].xg) * 100]
     ];
     if (lado[0].cards != null && (lado[0].cards || lado[1].cards)) linhas.push(['Cartões', lado[0].cards, lado[1].cards, lado[0].cards / Math.max(1, lado[0].cards + lado[1].cards) * 100]);
-    return `<div class="cmp">${linhas.map(([l, x, y, pc]) => `<div class="lin" ${tipA(MATCH_TIP[l] || '')}><span class="n r${us === 0 ? ' meu' : ''}">${x}</span><span class="mid"><span class="lb">${l}</span><span class="bar2"><i style="width:${Math.round(pc)}%"></i><em></em></span></span><span class="n${us === 1 ? ' meu' : ''}">${y}</span></div>`).join('')}</div>`;
+    return `<div class="cmp">${linhas.map(([l, x, y, pc]) => `<div class="lin" ${tipA(MATCH_TIP[l] || '')}><span class="n r${us === 0 ? ' meu' : ''}">${x}</span><span class="mid"><span class="lb">${l}</span><span class="bar2"><i${us === 0 ? ' class="meu"' : ''} style="width:${Math.round(x === y ? 50 : pc)}%"></i><em${us === 1 ? ' class="meu"' : ''}></em></span></span><span class="n${us === 1 ? ' meu' : ''}">${y}</span></div>`).join('')}</div>`;
   }
 
   // Os 22 no campo. O motor ja entrega x e y de cada titular pela formacao (lineupFrom),
@@ -2028,6 +2032,13 @@
       d.style.background = cor[i];
       mp.appendChild(d);
     }));
+  }
+  // Mantem o campo igual ao time de verdade: expulso sai, e quem entra na troca assume a bolinha de quem saiu.
+  function syncPitch() {
+    const m = U.match, mp = document.getElementById('mp'); if (!m || !mp) return;
+    const naTela = [...mp.querySelectorAll('.pl')].map(d => d.dataset.pid).sort().join();
+    const emCampo = m.side.flatMap(s => s.xi.filter(o => o.p).map(o => String(o.p.id))).sort().join();
+    if (naTela !== emCampo) pitchPlayers();
   }
   // desloca os dois blocos: positivo empurra o lado 0 para a frente e recua o lado 1
   function pushTeams(p0) {
@@ -2105,9 +2116,18 @@
     const us = m.userSide, os = 1 - us; const diff = m.score[us] - m.score[os]; const om = m.side[os].ment;
     if (diff >= 1 && m.minute >= 60) return ['retranca', 'Segura o resultado: na retranca o rival chuta menos e com menos perigo (cerca de 40% menos qualidade por chance). Você quase não ataca.'];
     if (diff < 0 && m.minute >= 45) return ['pressao', 'Para buscar o resultado: a pressão total cria mais chances, mas deixa a defesa exposta e cansa depois dos 65\'.'];
+    // Homem a mais ou a menos e diferenca de elenco pesam mais que a postura do rival. Conferido no motor em 21/12/2026
+    // (800 jogos por cenario, empate aos 48' e aos 70'): com um a mais, atacar rende mais pontos que equilibrar
+    // ate para o time mais fraco; com um a menos, o mais fraco pontua mais na retranca.
+    const homens = m.side[os].reds - m.side[us].reds;
+    const forca = m.strength ? m.strength[us] - m.strength[os] + (m.neutral ? 0 : us === 0 ? 1.5 : -1.5) : 0;
+    if (homens > 0 && diff <= 0) return ['ofensiva', `${esc(club(m.side[os].club).name)} está com ${homens === 1 ? 'um' : homens} a menos: vá para cima, o rival cria menos e cada chance sua vale mais.`];
+    if (homens < 0 && diff >= 0 && forca < 1.5) return forca <= -3 ? ['retranca', 'Com um a menos contra um time mais forte, feche a casa: é a postura que mais segura ponto.'] : ['equilibrada', 'Com um a menos num jogo parelho, a equilibrada poupa fôlego sem abrir mais a defesa.'];
     if (om === 'pressao' || om === 'ofensiva') return ['defensiva', 'O rival se expõe: na defensiva você sofre menos e seus contra-ataques ficam 15% mais perigosos.'];
     if (om === 'retranca') return ['pressao', 'Pressão abre retranca: o cerco empurra o rival para trás e aumenta suas chances.'];
     if (om === 'defensiva') return ['equilibrada', 'Contra time fechado, a equilibrada cria sem se expor ao contra-ataque.'];
+    if (forca >= 1.5) return ['ofensiva', 'Seu elenco é mais forte: na ofensiva essa diferença aparece mais. Você também se expõe um pouco mais.'];
+    if (forca <= -3) return ['retranca', 'O rival tem elenco mais forte: fechado, você sofre menos e segura o ponto.'];
     return ['equilibrada', 'Jogo parelho: mantenha o equilíbrio e observe a reação do rival.'];
   }
 
@@ -2189,8 +2209,8 @@
     const a = S.market.auction && S.market.auction.status === 'open' ? S.market.auction : null;
     if (a) return `O leilão por ${S.players[a.pid].n} ainda está aberto.`;
     if (S.market.offers.length) return `${S.market.offers.length} ${plural(S.market.offers.length, 'proposta espera', 'propostas esperam')} resposta antes da janela fechar.`;
-    if (w.open && w.closesIn <= 3) return `A janela fecha ${T.dateLabel(S.year, Math.min(G.WEEKS - 1, S.round + w.closesIn), true)}.`;
-    if (!w.open && w.opensIn && w.opensIn <= 3) return `A janela abre ${T.dateLabel(S.year, Math.min(G.WEEKS - 1, S.round + w.opensIn), true)}.`;
+    if (w.open && w.closesIn <= 3) return `A janela fecha ${T.dateLabel(S.year, w.data, true)}.`;
+    if (!w.open && w.opensIn && w.opensIn <= 3) return `A janela abre ${T.dateLabel(S.year, w.data, true)}.`;
     if (nx) return `Próximo jogo: ${club(nx.fx.opp).name}, ${T.dateLabel(S.year, nx.w)}, ${nx.fx.isHome ? 'em casa' : 'fora'}.`;
     return '';
   }

@@ -185,9 +185,13 @@
   function strength(st, clubId) { return E.teamStrength(squadOf(st, clubId)); }
   // n-esima data de fim de semana a partir da atual (curso e obra andam so nelas)
   function fdsAdiante(st, n) { let k = 0; for (let w = st.round; w < WEEKS; w++) if (!isMid(w) && ++k >= n) return w; return WEEKS - 1; }
+  // fins de semana no ano: é quando a loja vende
+  const FDS_ANO = Array.from({ length: WEEKS }, (_, w) => w).filter(w => !isMid(w)).length;
   function windowOpen(w) { return WINDOWS.some(([a, b]) => w >= a && w <= b); }
+  // closesIn e opensIn contam fins de semana, só para urgência. A data de tela sai de `data`, que é a posição
+  // no calendário: somar closesIn a st.round erra, porque o calendário também tem datas de meio de semana.
   function windowInfo(w) {
-    for (const [a, b] of WINDOWS) { if (w >= a && w <= b) return { open: true, closesIn: C.weekNo(b) - C.weekNo(w) + 1 }; if (w < a) return { open: false, opensIn: C.weekNo(a) - C.weekNo(w) }; }
+    for (const [a, b] of WINDOWS) { if (w >= a && w <= b) return { open: true, closesIn: C.weekNo(b) - C.weekNo(w) + 1, data: b }; if (w < a) return { open: false, opensIn: C.weekNo(a) - C.weekNo(w), data: a }; }
     return { open: false, opensIn: null };
   }
 
@@ -1572,12 +1576,14 @@
   }
 
   // ---------- estrutura do clube: CT, base, estádio e loja (fase 2) ----------
-  // custos de CT e base em semanas da folha de referência; estádio por lugar novo; loja pela margem semanal da loja
+  // custos de CT e base em semanas da folha de referência; estádio por lugar novo; loja pela margem semanal da loja.
+  // A manutenção da loja também sai da margem dela, não da folha: pela folha, clube de salário alto e torcida média
+  // pagava quase todo o ganho em manutenção e a obra levava décadas para se pagar.
   const INFRA = {
     ct: { name: 'Centro de Treinamento', short: 'CT', min: 1, max: 5, cost: [0, 0, 2, 3.5, 5.5, 8], weeks: [0, 0, 4, 6, 9, 12], maint: 0.006 },
     base: { name: 'Categorias de base', short: 'Base', min: 1, max: 5, cost: [0, 0, 1.5, 2.5, 4, 6], weeks: [0, 0, 4, 6, 8, 10], maint: 0.004 },
     estadio: { name: 'Estádio', short: 'Estádio', min: 0, max: 3, cost: [0, 1, 1.4, 1.9], weeks: [0, 10, 14, 18], maint: 0.005 },
-    loja: { name: 'Loja oficial', short: 'Loja', min: 1, max: 5, cost: [0, 0, 30, 45, 65, 90], weeks: [0, 0, 4, 5, 6, 8], maint: 0.002 },
+    loja: { name: 'Loja oficial', short: 'Loja', min: 1, max: 5, cost: [0, 0, 12, 18, 26, 36], weeks: [0, 0, 4, 5, 6, 8], maint: 0.03 },
   };
   // cada ampliação soma 20% da capacidade original (no mínimo 2 mil lugares); nenhum estádio passa de 80 mil
   const CAP_MAX = 80000;
@@ -1603,11 +1609,13 @@
     const base = c.div === 'A' ? ct : c.div === 'B' && c.fan >= 0.7 ? 2 : 1;
     const inf = { ct, base, estadio: 0, loja: 1, build: null, ticket: 2, hype: 1, boosts: [{ k: 'kit', txt: 'Camisa nova da temporada', v: 0.15, w: 6, w0: 6 }], sold: 0, salesWk: 0, prospects: [], att: [], verba: null, pressure: 0, ref: wageBill(st, id), cap0: c.cap };
     // a manutenção dos níveis iniciais já vem embutida na cota de TV
-    c.tv += infraMaint(inf);
+    c.tv += infraMaint(st, inf, id);
     return inf;
   }
   function infra(st, id = st.coach.club) { st.infra = st.infra || {}; if (!st.infra[id]) st.infra[id] = infraInit(st, id); return st.infra[id]; }
-  function infraMaint(inf) { return r1k(inf.ref * (INFRA.ct.maint * (inf.ct - 1) + INFRA.base.maint * (inf.base - 1) + INFRA.estadio.maint * inf.estadio + INFRA.loja.maint * (inf.loja - 1))); }
+  // base da conta de manutenção: a folha de referência para CT, base e estádio; a margem da própria loja para a loja
+  function maintBase(st, k, inf = infra(st), id = st.coach.club) { return k === 'loja' ? lojaMargem(st, id, inf) : inf.ref; }
+  function infraMaint(st, inf = infra(st), id = st.coach.club) { return r1k(Object.keys(INFRA).reduce((a, k) => a + maintBase(st, k, inf, id) * INFRA[k].maint * (inf[k] - INFRA[k].min), 0)); }
   function formOf(st, id) {
     if (!st.comp) return 0.5;
     const lk = C.leagueKey(st.comp, id); const t = lk && st.comp.tables[lk] ? st.comp.tables[lk][id] : null;
@@ -1636,6 +1644,8 @@
     const extra = neutral ? 1 : (inf.hype || 1) * (1 + boostSum(inf)) * idolOf(st, id).f;
     return 1200 * (0.05 + c.fan * c.fan) * KIT_DM[c.div] * (0.75 + 0.5 * f) * extra * lv;
   }
+  // lucro típico da loja num fim de semana no nível 1, sem fase, ídolo nem momento
+  function lojaMargem(st, id = st.coach.club, inf = infra(st, id)) { return lojaDemand(st, id, inf, true) * kitPrice(st, id) * LOJA_MARGIN; }
   function lojaInfo(st) {
     const id = st.coach.club; const inf = infra(st); const price = kitPrice(st, id); const c = st.clubs[id];
     const demand = Math.round(lojaDemand(st, id, inf));
@@ -1649,8 +1659,7 @@
     const S = INFRA[k]; const to = inf[k] + 1; if (to > S.max) return 0;
     if (k === 'ct' || k === 'base') return r10k(inf.ref * S.cost[to]);
     if (k === 'estadio') { const seats = capAt(inf.cap0, to) - capAt(inf.cap0, to - 1); return seats > 0 ? r10k(seats * st.clubs[st.coach.club].ticket * 40 * S.cost[to]) : 0; }
-    const baseMargin = lojaDemand(st, st.coach.club, inf, true) * kitPrice(st) * LOJA_MARGIN;
-    return r10k(Math.max(20000, baseMargin * S.cost[to]));
+    return r10k(Math.max(20000, lojaMargem(st, st.coach.club, inf) * S.cost[to]));
   }
   function infraLabel(k, lvl) { return k === 'estadio' ? (lvl ? `${lvl}ª ampliação` : 'sem ampliação') : `nível ${lvl}`; }
   function infraStart(st, k) {
@@ -1743,7 +1752,7 @@
   function infraWeek(st, report, res, fx, mid, payday, mesNome) {
     const me = st.coach.club; const c = st.clubs[me]; const inf = infra(st);
     // a manutenção é uma conta de mês, então ela cai junto com a folha
-    const maint = payday ? r1k(infraMaint(inf) * SEM_ANO / MESES_TV) : 0;
+    const maint = payday ? r1k(infraMaint(st, inf) * SEM_ANO / MESES_TV) : 0;
     if (maint) money(st, 'estrutura', -maint, `Manutenção da estrutura (${mesNome})`);
     if (mid) { lojaMoments(st, report, res, fx); if (report.finance) report.finance.maint = -maint; return; }
     // loja: vende o que a torcida procura; o lucro entra direto no caixa
@@ -1945,6 +1954,6 @@
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { SILENCIO, NIVEL, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, QUEDA_DEMISSAO, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { FDS_ANO, maintBase, SILENCIO, NIVEL, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, QUEDA_DEMISSAO, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

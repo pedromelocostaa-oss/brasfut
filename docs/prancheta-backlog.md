@@ -77,3 +77,11 @@ Itens 48 a 101 estão em `auditoria-temporada-completa.md`, com o estado de cada
 - Patrocínio: escolha definitiva até o fim do contrato, sem "recomendado", com toda a informação na tela.
 - Foto de jogador não é viável na nossa escala (5.898 jogadores).
 - Os 156 escudos brasileiros originais seguem no jogo, risco assumido.
+
+## Correções de 21/12/2026 (partida, janela e loja)
+
+- **Expulsão na tela:** o campo tira o expulso, e a troca assume a bolinha de quem saiu (`syncPitch`). O auxiliar considera homem a mais ou a menos e a diferença de elenco (`recommend`). Conferido no motor com 800 jogos por cenário: com um a mais e empate, atacar rendeu mais pontos que a equilibrada nos cinco cenários medidos.
+- **Barras dos números do jogo:** a parte do usuário tem a mesma cor do número dele, em casa e fora.
+- **Placar no celular:** escudo e sigla dos dois times.
+- **Janela:** a data de fechar e abrir sai do calendário (`windowInfo().data`). Antes somava fins de semana à data atual e errava por causa do meio de semana.
+- **Loja:** manutenção sai da margem da loja, não da folha, e o custo das obras caiu. Retorno do nível 2 entre 7 e 13 meses nos 156 clubes. A estimativa da tela conta só fins de semana, que é quando a loja vende.
