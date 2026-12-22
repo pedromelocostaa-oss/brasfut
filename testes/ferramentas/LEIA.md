@@ -80,3 +80,7 @@ node testes/ferramentas/posturas-temporada.cjs CRU 1,2,3          # pontos por j
 ```
 
 Rode os dois sempre que mexer em `rates`, `MENT` ou `P` no `engine.js`: o conselho usa as mesmas fórmulas, mas `CONV` e `AMANHA.preco` (`analise.js`) foram medidos com a calibração de hoje. A linha "chances reais / previstas" deve ficar entre 0,95 e 1,05.
+
+## telas-auxiliar.cjs e posturas-expulsao.cjs
+
+`telas-auxiliar.cjs` força uma expulsão na cópia de teste e confere em cinco tamanhos o aviso do banco, o conselho, as trocas e o cartão do pós-jogo. `posturas-expulsao.cjs` compara as cinco posturas na mesma partida, com e sem expulsão.

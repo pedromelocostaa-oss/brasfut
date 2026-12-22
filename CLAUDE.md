@@ -50,7 +50,16 @@ Os quatro arquivos de regra (`engine.js`, `comps.js`, `analise.js`, `game.js`) r
 - **Patrocínio:** decisão definitiva até o fim do contrato, sem botão de "recomendado". A tela mostra toda a informação (por mês, duração, luvas, bônus, garantido, média por temporada, vale até) e pede confirmação. Paga 12 parcelas por temporada, dezembro incluído. As marcas são reais, por nome, sem logo: decisão do Pedro, não trocar por inventadas.
 - **Motor:** posturas recalibradas em 21/12 (mais forte ganha mais atacando, mais fraco perde menos se fechando). Série A em cerca de 2,5 gols por jogo. Antes de mexer em `MENT` ou `P` no `engine.js`, rode `testes/ferramentas/tune.cjs` e `sim.cjs` com várias sementes.
 - **Carreira:** curva de nível em `LEVELS` e desbloqueios em `NIVEL` (`game.js`); o nível nunca cai. Demitido só recebe proposta de clube com pelo menos `QUEDA_DEMISSAO` (4) a menos de força ou da série de baixo.
+- **Em andamento (22/12/2026):** o ramo `explica-e-auxiliar` tem o cartão "Por que esse resultado" e o auxiliar novo, testados e **ainda não publicados**. Só juntar na `main` com o sim do Pedro. Detalhes no fim de `docs/prancheta-backlog.md`.
+- **Pesquisa e ideias:** `docs/benchmark-e-ideias.md` (concorrentes, licenças e lista de melhorias com o estado de cada uma).
 - **Pendências e histórico:** `docs/auditoria-temporada-completa.md` (itens 48 a 101, com o que foi feito) e `docs/prancheta-backlog.md`.
+
+## Como trabalhar com o Pedro
+
+- Explique em português simples, sem jargão, dizendo o que muda para quem joga.
+- Direto e cético: corrija quando ele estiver errado, não valide por educação. Sem travessão longo.
+- Mostre a tela antes de publicar e peça o sim. Um sim vale só para aquela publicação.
+- Trabalhe num ramo próprio e envie o ramo para o GitHub antes de encerrar, para nada ficar só na máquina.
 
 ## Convenções
 
