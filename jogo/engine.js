@@ -218,8 +218,10 @@
   // ---------- forca do time ----------
   function effRating(p, slot, ctx) {
     if (!p) return 30;
-    const c = p.condLive != null ? p.condLive : p.cond;
-    let r = p.ovr * (0.8 + 0.2 * c / 100) * fitFactor(slot, p.pos);
+    // cheio, encaixe e gasta só existem na análise (analise.js): "e se o time estivesse descansado, na posição certa
+    // ou com mais minutos nas pernas?". Na partida ninguém passa esses campos.
+    const c = ctx.cheio ? 100 : Math.max(1, (p.condLive != null ? p.condLive : p.cond) - (ctx.gasta || 0));
+    let r = p.ovr * (0.8 + 0.2 * c / 100) * (ctx.encaixe ? 1 : fitFactor(slot, p.pos));
     if (ctx.persona === 'revelador' && p.age <= 23) r += 2;
     if (p.unhappy > 0) r -= 2; // insatisfeito rende menos
     if (ctx.morale != null) r += (ctx.morale - 50) / 25; // -2 a +2
@@ -235,7 +237,7 @@
     xi.forEach(({ slot, p }) => {
       const e = effRating(p, slot, ctx);
       // atributos só contam no grupo de posição de origem (fora dele, vale só a nota)
-      const own = p && p.at && GROUP[slot] === GROUP[p.pos];
+      const own = p && p.at && (ctx.encaixe || GROUP[slot] === GROUP[p.pos]);
       if (slot === 'GK') {
         gk = e; if (own) Object.keys(p.at).forEach(k => { const d = p.at[k] - p.ovr; gk += (GKW[k] || 0) * d; if (k === 'pes') midX += 0.03 * d; if (sp[k] != null) sp[k] = Math.max(sp[k], d); });
         return;
@@ -323,7 +325,7 @@
 
   function newMatch(opts) {
     // opts: { home:{club, xi, bench, ment, corridor, persona, morale, human}, away:{...}, rng, neutral }
-    const mk = s => ({ club: s.club, crowd: s.crowd ?? null, heat: s.heat ?? null, alt: s.alt || 1, takers: s.takers || null, fit: s.fit || 1, ana: s.ana || 1, spBonus: s.spBonus || 0, xi: s.xi.map(o => ({ ...o })), bench: s.bench.slice(), ment: s.ment || 'equilibrada', persona: s.persona || null, morale: s.morale ?? 50, human: !!s.human, reds: 0, subs: 0, windows: 0, sec: null, shots: 0, xg: 0, onTarget: 0, poss: 0, cards: [], events: [], playedIds: new Set() });
+    const mk = s => ({ club: s.club, crowd: s.crowd ?? null, heat: s.heat ?? null, alt: s.alt || 1, takers: s.takers || null, fit: s.fit || 1, ana: s.ana || 1, spBonus: s.spBonus || 0, xi: s.xi.map(o => ({ ...o })), bench: s.bench.slice(), ment: s.ment || 'equilibrada', persona: s.persona || null, morale: s.morale ?? 50, human: !!s.human, reds: 0, subs: 0, windows: 0, sec: null, chutes: [], shots: 0, xg: 0, onTarget: 0, poss: 0, cards: [], events: [], playedIds: new Set() });
     const m = { minute: 0, score: [0, 0], side: [mk(opts.home), mk(opts.away)], rng: opts.rng, neutral: !!opts.neutral, events: [], done: false, possAcc: 0, extra: [opts.rng.int(1, 3), opts.rng.int(2, 6)], half: 1 };
     m.side.forEach(s => { s.xi.forEach(o => { if (o.p) { s.playedIds.add(o.p.id); o.p.condLive = o.p.cond; } }); s.bench.forEach(p => { if (p) p.condLive = p.cond; }); recalc(m, s); });
     return m;
@@ -390,6 +392,7 @@
     m.side.forEach(s => { const k = 0.24 * MENT[s.ment].cond * (s.fit || 1); s.xi.forEach(o => { if (o.p) o.p.condLive = Math.max(1, o.p.condLive - k); }); if (minute % 5 === 0) recalc(m, s); });
     const r = rates(m, minute);
     m.possAcc += r.sh;
+    if (m.aoMinuto) m.aoMinuto(m, minute); // a análise da partida do usuário escuta aqui; não sorteia nada
     const late = 1 + 0.25 * (minute > 75);
     [[0, r.lh, r.xh], [1, r.la, r.xa]].forEach(([si, lam, xg]) => {
       if (rng() < lam / 90 * late / 1.0625) {
@@ -406,7 +409,7 @@
         const ck = type === 'cabeca' && rng() < 0.4 ? takerOf(s, 'ck') : null;
         if (ck) q *= Math.max(0.85, Math.min(1.2, 1 + 0.012 * (TAKER.ck(ck.p) + (s.spBonus || 0) - 75)));
         if (type === 'fora') q *= 1 - 0.012 * Math.max(0, dsp.blo || 0) - 0.012 * Math.max(0, dsp.col || 0);
-        s.shots++; s.xg += q;
+        s.shots++; s.xg += q; s.chutes.push(q);
         if (rng() < q) {
           m.score[si]++; s.onTarget++;
           const assist = ck && ck !== scorer ? ck : rng() < (type === 'fora' ? 0.45 : 0.75) ? pickAssist(rng, s, scorer, type) : null;
@@ -433,13 +436,13 @@
       if (rng() < P.penRate / 90 * push) {
         const tk = takerOf(s, 'pen'); if (!tk) return;
         const conv = Math.max(0.55, Math.min(0.9, 0.77 + 0.008 * (TAKER.pen(tk.p) + (s.spBonus || 0) - 82) - 0.015 * Math.max(0, atBonus(gk, 'pen'))));
-        s.shots++; s.xg += conv; s.onTarget++;
+        s.shots++; s.xg += conv; s.onTarget++; s.chutes.push(conv);
         if (rng() < conv) { m.score[si]++; tk.p._g = (tk.p._g || 0) + 1; ev.push({ t: 'goal', side: si, min: minute, p: tk.p.id, pn: tk.p.n, a: null, an: null, kind: 'pênalti', type: 'pen', xg: conv, score: m.score.slice() }); }
         else { const saved = rng() < 0.7; if (!saved) s.onTarget--; tk.p._pmiss = 1; if (saved && gk) gk._psv = (gk._psv || 0) + 1; ev.push({ t: 'penmiss', side: si, min: minute, p: tk.p.id, pn: tk.p.n, saved, gk: gk ? gk.n : 'o goleiro', gkid: gk ? gk.id : null }); }
       } else if (rng() < P.fkRate / 90 * push) {
         const tk = takerOf(s, 'fk'); if (!tk) return;
         const q = 0.07 * Math.max(0.5, Math.min(1.8, 1 + 0.03 * (TAKER.fk(tk.p) + (s.spBonus || 0) - 75))) * (1 - 0.012 * Math.max(0, (o.sec.sp || {}).col || 0));
-        s.shots++; s.xg += q;
+        s.shots++; s.xg += q; s.chutes.push(q);
         if (rng() < q) { m.score[si]++; s.onTarget++; tk.p._g = (tk.p._g || 0) + 1; ev.push({ t: 'goal', side: si, min: minute, p: tk.p.id, pn: tk.p.n, a: null, an: null, kind: 'falta direta', type: 'fk', xg: q, score: m.score.slice() }); }
         else if (rng() < 0.5) ev.push({ t: 'chance', side: si, min: minute, p: tk.p.id, pn: tk.p.n, kind: rng() < 0.55 ? 'save' : 'wide', xg: q, gk: gk ? gk.n : 'o goleiro', fk: true });
       }
@@ -452,7 +455,7 @@
         o.p._yc = (o.p._yc || 0) + 1;
         if (o.p._yc >= 2 || rng() < 0.04) {
           s.reds++; ev.push({ t: 'red', side: si, min: minute, p: o.p.id, pn: o.p.n });
-          o.p._red = true; o.p = null; recalc(m, s);
+          o.p._red = true; o.exp = o.p; o.p = null; recalc(m, s); // exp: quem faltou nessa vaga, para a análise
         } else ev.push({ t: 'yellow', side: si, min: minute, p: o.p.id, pn: o.p.n });
       }
       // lesao
@@ -479,6 +482,16 @@
     const s = m.side[si]; if (s.subs >= 5) return false;
     const o = s.xi[slotIndex]; const inP = s.bench[benchIndex]; if (!o || !inP) return false;
     const outP = o.p; o.p = inP; s.bench.splice(benchIndex, 1); if (outP) s.bench.push(Object.assign(outP, { _off: true }));
+    s.subs++; s.playedIds.add(inP.id); recalc(m, s); return true;
+  }
+
+  // Depois de uma expulsão: tira um jogador de outro setor e põe alguém do banco na vaga que ficou aberta.
+  // Gasta uma troca. O time segue com um a menos, mas sem buraco no setor de quem saiu.
+  function recompor(m, si, saiIdx, benchIndex, vagaIdx) {
+    const s = m.side[si]; const sai = s.xi[saiIdx], vaga = s.xi[vagaIdx], inP = s.bench[benchIndex];
+    if (s.subs >= 5 || !sai || !sai.p || !vaga || vaga.p || !inP || inP._off) return false;
+    const outP = sai.p; vaga.p = inP; vaga.exp = null; sai.exp = outP; sai.p = null;
+    s.bench.splice(benchIndex, 1); s.bench.push(Object.assign(outP, { _off: true }));
     s.subs++; s.playedIds.add(inP.id); recalc(m, s); return true;
   }
 
@@ -563,7 +576,7 @@
     return Math.max(4, Math.min(10, Math.round(r * 10) / 10));
   }
 
-  const api = { FCLUBS, FOREIGN, makeRng, assistInGame, realPlayer, estAttrs, normAt, av, atBonus, FAM, FAM_NAME, POOL, ATTR_NAME, ATTR_SHORT, ATTR_TIP, ARCH, SHOT, TAKER, bestTaker, takerOf, capBonus, CLUBS, POS, POS_PT, POS_NAME, GROUP, W, FORMATIONS, MENT, MENT_KEYS, PERSONAS, P, fitFactor, wageFor, valueFor, genPlayer, genSquad, roundRobin, effRating, sectors, rates, lineupFrom, slotFromXY, coordsOf, slotsOfCoords, newMatch, step, substitute, aiMentality, aiInGame, playFull, autoLineup, teamStrength, matchRating, recalc };
+  const api = { FCLUBS, FOREIGN, makeRng, assistInGame, realPlayer, estAttrs, normAt, av, atBonus, FAM, FAM_NAME, POOL, ATTR_NAME, ATTR_SHORT, ATTR_TIP, ARCH, SHOT, TAKER, bestTaker, takerOf, capBonus, CLUBS, POS, POS_PT, POS_NAME, GROUP, W, FORMATIONS, MENT, MENT_KEYS, PERSONAS, P, fitFactor, wageFor, valueFor, genPlayer, genSquad, roundRobin, effRating, sectors, rates, lineupFrom, slotFromXY, coordsOf, slotsOfCoords, newMatch, step, substitute, recompor, aiMentality, aiInGame, playFull, autoLineup, teamStrength, matchRating, recalc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 

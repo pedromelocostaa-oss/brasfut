@@ -1,7 +1,7 @@
 /* Prancheta FC: interface. Depende de Engine e Game. */
 (function () {
   'use strict';
-  const E = window.Engine, G = window.Game;
+  const E = window.Engine, G = window.Game, AN = window.Analise;
   const KEY = 'prancheta.v1';
   const CKEY = 'prancheta.escudos.v1';
   let CRESTS = {};
@@ -663,6 +663,24 @@
     const cur = S.lineup.ment || 'equilibrada'; const sug = G.suggestMent(S);
     return `<div class="scout row between nowrap" style="gap:10px"><span>Postura${hint('Como o time começa o jogo. Dá para mudar no intervalo e nos momentos-chave da partida.')}: <b>${E.MENT[cur].label}</b>${sug !== cur ? ` <span style="opacity:.85">· auxiliar sugere ${E.MENT[sug].label.toLowerCase()}</span>` : ' <span style="opacity:.85">· igual à sugestão do auxiliar</span>'}</span>${sug !== cur ? `<button class="btn" style="min-height:36px;padding:4px 12px;background:#fff;color:#10201A;border-color:#fff" data-act="useSug" data-v="${sug}" ${tipA('Troca a postura inicial pela sugerida pelo auxiliar.')}>Usar</button>` : ''}</div>`;
   }
+  // ---------- quem está sobrando no banco (analise.js) ----------
+  // O aviso some quando o técnico toca em "Manter assim" e só volta se mudar o jogador, a formação ou o conselho.
+  const chaveBanco = k => [k.pid, S.lineup.formation, k.tipo, k.formacao || k.i].join(':');
+  function avisoBanco() { const k = G.conselhoBanco(S); return k && S.bancoVisto !== chaveBanco(k) ? k : null; }
+  function botaoBanco(k, cls = 'btn primary') {
+    if (k.tipo === 'formacao') return `<button class="${cls}" data-act="formation" data-v="${k.formacao}" ${tipA('Troca a formação e reescala os melhores nas posições novas. Dá para voltar quando quiser.')}>Usar o ${k.formacao}</button>`;
+    if (k.tipo === 'entra') return `<button class="${cls}" data-act="bancoEntra" data-i="${k.i}" data-id="${k.pid}">Escalar ${esc(shortN(k.n))}</button>`;
+    return '';
+  }
+  function bancoCard() {
+    const k = avisoBanco(); if (!k) return '';
+    return `<div class="notice ${k.tipo === 'fica' ? 'info' : 'warn'} small" id="aviso-banco" style="margin:0"><b>Auxiliar:</b> ${esc(k.txt)}<div class="row wrap" style="gap:8px;margin-top:8px">${botaoBanco(k)}<button class="btn ghost" data-act="bancoVisto">${k.tipo === 'fica' ? 'Entendi' : 'Manter assim'}</button></div></div>`;
+  }
+  // na Central só entra quando mexer traz ganho
+  function bancoLine() {
+    const k = avisoBanco(); if (!k || k.tipo === 'fica') return '';
+    return `<div class="scout row between nowrap" style="gap:10px"><span><b>${esc(k.n)} (${k.nota}) no banco.</b> ${k.tipo === 'entra' ? `Rende mais que ${esc(k.sai)} hoje.` : `O ${k.formacao} aproveita melhor o elenco.`}</span><button class="btn" style="min-height:36px;padding:4px 12px;background:#fff;color:#10201A;border-color:#fff" data-act="go" data-v="elenco">Ver</button></div>`;
+  }
   function tiredLine() {
     const tired = S.lineup.slots.map(id => S.players[id]).filter(p => p && p.club === me() && p.cond < 70);
     if (tired.length < 2) return '';
@@ -833,9 +851,10 @@
           ${scout}
           ${postureLine()}
           ${tiredLine()}
+          ${bancoLine()}
           ${S.lineupFrom ? `<div class="scout"><b>Time:</b> ${G.PRESETS[S.lineupFrom]}${(S.presetFor || {})[G.compKind(fx.mt.comp)] === S.lineupFrom ? ` (automático no ${G.PRESET_COMP[G.compKind(fx.mt.comp)] || 'torneio'})` : ''}.</div>` : ''}
           ${issues ? `<div class="scout"><b>${issues} ${plural(issues, 'titular fora', 'titulares fora')}</b> (lesão, suspensão ou venda): o auxiliar escala substituto se você não mexer.</div>` : ''}
-          ${`<div class="${first ? 'coachmark' : ''}">${first ? '<div class="tip">Seu time já está escalado. No intervalo, o jogo para e você escolhe a postura.</div>' : ''}<button class="btn gold big block" data-act="play" ${tipA('Começa a partida. O jogo para no intervalo, em gol sofrido, na reta final e em lesão para você decidir.')}>Jogar</button><button class="btn block" style="margin-top:8px" data-act="rapido" ${tipA('Escolhe a postura e mostra só o resultado, sem narração. Boa para quando você tem pressa.')}>Simular sem narração</button></div>`}
+          ${`<div class="${first ? 'coachmark' : ''}">${first ? '<div class="tip">Seu time já está escalado. No intervalo, o jogo para e você escolhe a postura.</div>' : ''}<button class="btn gold big block" data-act="play" ${tipA('Começa a partida. O jogo para no intervalo, em gol sofrido, em expulsão, na reta final e em lesão para você decidir.')}>Jogar</button><button class="btn block" style="margin-top:8px" data-act="rapido" ${tipA('Escolhe a postura e mostra só o resultado, sem narração. Boa para quando você tem pressa.')}>Simular sem narração</button></div>`}
           <button class="btn block" data-act="go" data-v="elenco" ${tipA('Abre o Elenco para mexer em formação, titulares, banco e postura.')}>Ajustar escalação</button>
         </div></section>`;
         const objCol = U.settings && U.settings.objCol;
@@ -1036,6 +1055,7 @@
         ${!S.trocouUmaVez ? `<div class="notice info small" style="margin:0">Toque num jogador no campo e escolha quem entra no lugar. "Escalar os melhores" faz isso sozinho.</div>` : ''}
         <div class="pitch" aria-label="Campo">${'<div class="lines"></div><div class="box-top"></div><div class="box-bot"></div>'}${mags}</div>
         ${out.length ? `<div class="notice bad small" style="margin:0">${out.map(p => `${esc(p.n)} ${p.inj > 0 ? `lesionado (volta ${dataEm(p.inj)})` : 'suspenso'}`).join(' · ')}. Toque no ímã para trocar.</div>` : ''}
+        ${bancoCard()}
         </div>
       </div>
       <div class="stack side">
@@ -2105,30 +2125,19 @@
     // momentos-chave
     let mo = null;
     if (m.minute === 45) mo = 'ht';
+    else if (evs.some(e => e.t === 'red') && m.minute < 88) mo = 'red'; // um a mais ou um a menos muda o plano: sempre para
     else if (evs.some(e => e.t === 'injury' && e.side === us)) mo = 'injury';
     else if (ms.moments < 3 && evs.some(e => e.t === 'goal' && e.side === os) && m.minute >= 15 && m.minute < 88) mo = 'concede';
     else if (ms.moments < 3 && m.minute === 70 && Math.abs(diff) <= 1) mo = 'reta';
-    if (mo) { if (mo !== 'ht' && mo !== 'injury') ms.moments++; openMoment(mo); return; }
+    if (mo) { if (mo === 'concede' || mo === 'reta') ms.moments++; openMoment(mo); return; }
     tickLoop();
   }
 
-  function recommend(m) {
-    const us = m.userSide, os = 1 - us; const diff = m.score[us] - m.score[os]; const om = m.side[os].ment;
-    if (diff >= 1 && m.minute >= 60) return ['retranca', 'Segura o resultado: na retranca o rival chuta menos e com menos perigo (cerca de 40% menos qualidade por chance). Você quase não ataca.'];
-    if (diff < 0 && m.minute >= 45) return ['pressao', 'Para buscar o resultado: a pressão total cria mais chances, mas deixa a defesa exposta e cansa depois dos 65\'.'];
-    // Homem a mais ou a menos e diferenca de elenco pesam mais que a postura do rival. Conferido no motor em 21/12/2026
-    // (800 jogos por cenario, empate aos 48' e aos 70'): com um a mais, atacar rende mais pontos que equilibrar
-    // ate para o time mais fraco; com um a menos, o mais fraco pontua mais na retranca.
-    const homens = m.side[os].reds - m.side[us].reds;
-    const forca = m.strength ? m.strength[us] - m.strength[os] + (m.neutral ? 0 : us === 0 ? 1.5 : -1.5) : 0;
-    if (homens > 0 && diff <= 0) return ['ofensiva', `${esc(club(m.side[os].club).name)} está com ${homens === 1 ? 'um' : homens} a menos: vá para cima, o rival cria menos e cada chance sua vale mais.`];
-    if (homens < 0 && diff >= 0 && forca < 1.5) return forca <= -3 ? ['retranca', 'Com um a menos contra um time mais forte, feche a casa: é a postura que mais segura ponto.'] : ['equilibrada', 'Com um a menos num jogo parelho, a equilibrada poupa fôlego sem abrir mais a defesa.'];
-    if (om === 'pressao' || om === 'ofensiva') return ['defensiva', 'O rival se expõe: na defensiva você sofre menos e seus contra-ataques ficam 15% mais perigosos.'];
-    if (om === 'retranca') return ['pressao', 'Pressão abre retranca: o cerco empurra o rival para trás e aumenta suas chances.'];
-    if (om === 'defensiva') return ['equilibrada', 'Contra time fechado, a equilibrada cria sem se expor ao contra-ataque.'];
-    if (forca >= 1.5) return ['ofensiva', 'Seu elenco é mais forte: na ofensiva essa diferença aparece mais. Você também se expõe um pouco mais.'];
-    if (forca <= -3) return ['retranca', 'O rival tem elenco mais forte: fechado, você sofre menos e segura o ponto.'];
-    return ['equilibrada', 'Jogo parelho: mantenha o equilíbrio e observe a reação do rival.'];
+  // O conselho do auxiliar vem de analise.js: projeta os minutos que faltam em cada postura. Refaz só quando algo mudou.
+  function conselho(m) {
+    const k = [m.minute, m.score.join('-'), m.side.map(s => s.ment + s.subs + '/' + s.reds + s.xi.map(o => o.p ? o.p.id + (o.p._hurt ? 'h' : '') : 0)).join()].join('|');
+    if (!U.ms.cons || U.ms.cons.k !== k) U.ms.cons = { k, v: AN.conselhoJogo(m, m.side.map(s => club(s.club).name)) };
+    return U.ms.cons.v;
   }
 
   function openMoment(kind) {
@@ -2141,8 +2150,8 @@
     const m = U.match, sh = U.sheet, us = m.userSide, os = 1 - us, s = m.side[us];
     const diff = m.score[us] - m.score[os];
     const situ = diff > 0 ? `Você vence por ${m.score[us]} a ${m.score[os]}` : diff < 0 ? `Você perde por ${m.score[us]} a ${m.score[os]}` : `Empate em ${m.score[us]} a ${m.score[os]}`;
-    const [rec, why] = recommend(m);
-    const title = { ht: 'Intervalo', concede: 'Gol sofrido', reta: 'Reta final', injury: 'Lesão', manual: 'Mexer no time' }[sh.kind];
+    const aux = conselho(m), rec = aux.rec;
+    const title = { ht: 'Intervalo', concede: 'Gol sofrido', reta: 'Reta final', injury: 'Lesão', red: 'Expulsão', manual: 'Mexer no time' }[sh.kind];
     const first = U.ms.first && sh.kind === 'ht';
     // a postura usa a mesma regua da escalacao: o mini campo mostra onde fica a linha do time
     const regua = E.MENT_KEYS.map((k, i) => `<button data-act="momentMent" data-v="${k}" aria-pressed="${sh.pick === k}" aria-label="${E.MENT[k].label}${k === rec ? ', recomendado' : ''}" data-tip="${esc(E.MENT[k].label + ': ' + E.MENT[k].txt)}"><i class="rk" style="--h:${i + 1}" aria-hidden="true"><b></b></i><span class="rl">${E.MENT[k].label.replace(' total', '')}</span>${k === rec ? '<span class="rec" aria-hidden="true"></span>' : ''}</button>`).join('');
@@ -2169,7 +2178,10 @@
         <div class="ruler" role="group" aria-label="Postura">${regua}</div>
         <div class="ruler-ends"><span>Segura</span><span>Arrisca</span></div>
         <p class="small" style="margin:8px 0 0"><b>${E.MENT[sh.pick].label}.</b> ${E.MENT[sh.pick].txt}</p>
-        ${sh.pick !== rec ? `<p class="small muted" style="margin:6px 0 0"><b class="ouro-tx">Auxiliar sugere ${E.MENT[rec].label.toLowerCase()}:</b> ${why}</p>` : ''}
+        <div class="aux-box"><b>${sh.pick === rec ? (s.ment === rec ? `Auxiliar: siga na ${E.MENT[rec].label.toLowerCase()}.` : `Auxiliar concorda com a ${E.MENT[rec].label.toLowerCase()}.`) : `Auxiliar sugere ${E.MENT[rec].label.toLowerCase()}.`}</b> ${esc(aux.sit)}
+          <div class="aux-ch"><span><b>${E.MENT[rec].label}${sh.pick !== rec ? ' (sugerida)' : ''}:</b> ${aux.chances[rec]}</span>${sh.pick !== rec ? `<span><b>${E.MENT[sh.pick].label}${sh.pick === s.ment ? ' (atual)' : ''}:</b> ${aux.chances[sh.pick]}</span>` : ''}</div>
+          ${aux.extra ? `<div>${esc(aux.extra)}</div>` : ''}<div class="tiny muted">Estimativa para os minutos que faltam, não promessa.</div></div>
+        ${aux.trocas.length && !trocaAberta ? `<div class="eyebrow" style="margin-top:12px">Trocas que o auxiliar faria${hint('O auxiliar compara cada titular com o banco agora, contando cansaço, cartão e posição. Cada troca gasta uma das 5 da partida.')}</div>${aux.trocas.map((t, i) => `<div class="aux-troca"><span class="who"><b>Sai ${esc(t.saiN)}, entra ${esc(t.entraN)}</b><span>${esc(t.txt)}</span></span><button class="btn" data-act="subAux" data-i="${i}">Trocar</button></div>`).join('')}` : ''}
         ${first ? `<div class="notice warn small" style="margin-top:10px">Primeira decisão da sua carreira. Dá para mudar de novo a qualquer momento do jogo.</div>` : ''}
         ${urgente.length && !trocaAberta ? `<div class="notice bad small" style="margin-top:10px"><b>Atenção:</b> ${urgente.map(p => `${esc(p.n)} ${p._hurt ? 'está lesionado' : 'está esgotado'}`).join(' · ')}.</div>` : ''}
         <details class="more card-more" style="margin-top:12px" ${trocaAberta || urgente.length ? 'open' : ''}><summary>Substituições · ${trocasFeitas} de 5 feitas</summary><div style="padding:0 14px 14px">${subs}</div></details>
@@ -2214,6 +2226,14 @@
     if (nx) return `Próximo jogo: ${club(nx.fx.opp).name}, ${T.dateLabel(S.year, nx.w)}, ${nx.fx.isHome ? 'em casa' : 'fora'}.`;
     return '';
   }
+  // ---------- por que esse resultado (analise.js) ----------
+  function porqueCard(a) {
+    if (!a) return '';
+    return `<section class="card porque"><div class="head"><h2>Por que esse resultado${hint('O jogo refaz a conta da partida tirando um fator de cada vez: expulsão, cansaço, postura, mando, elenco. O que mais mudou o saldo aparece aqui.')}</h2><span class="tag ${{ V: 'blue', E: '', D: '' }[U.post.res]}">${esc(a.titulo)}</span></div>
+      <p class="small" style="margin:0 0 6px">${esc(a.frase)}</p>
+      ${a.motivos.map(x => `<div class="mot ${x.bom ? 'bom' : 'ruim'}"><span class="sinal" aria-label="${x.bom ? 'Ajudou' : 'Atrapalhou'}">${x.bom ? '+' : '−'}</span><span><b>${esc(x.t)}</b><span class="small muted">${esc(x.x)}</span></span></div>`).join('')}
+      ${a.dica ? `<div class="notice info small" style="margin-top:12px"><b>Para o próximo jogo:</b> ${esc(a.dica)}</div>` : ''}</section>`;
+  }
   function vPost() {
     const r = U.post; const fx = S.lastMatch.fx; const words = { V: 'Vitória', E: 'Empate', D: 'Derrota' };
     const goals = S.lastMatch.events.filter(e => e.t === 'goal');
@@ -2229,6 +2249,7 @@
       ${r.tie ? tieNotice(r.tie) : ''}
       ${(() => { const al = !S.fired && G.alertaTexto(S); return al ? `<div class="notice ${al.k === 'ultimato' ? 'bad' : 'warn'}"><b>${esc(al.titulo)}.</b> ${esc(al.txt)}</div>` : ''; })()}
       ${r.alerta && r.alerta.k === 'salvo' ? '<div class="notice good"><b>Ultimato cumprido.</b> A diretoria recua, por enquanto.</div>' : ''}
+      ${porqueCard(S.lastMatch.analise)}
       ${r.mvp ? `<section class="card row between"><div><div class="eyebrow">Craque da partida</div><b style="font-size:20px">${esc(r.mvp.n)}</b><div class="small muted">${esc(club(r.mvp.club).name)}</div></div><span class="ovr t1" style="font-size:26px;height:44px;min-width:60px">${dec1(r.mvp.r)}</span></section>` : ''}
       <section class="card"><div class="head"><h2>Objetivos${hint(OBJ_TIP)}</h2><span class="xp">+${r.xp} XP</span></div>
         ${r.objectives.map(o => `<div class="obj ${o.done ? 'done' : ''}"><span class="box">${o.done ? IC.check : ''}</span><span class="t">${esc(o.txt)}</span><span class="xp">${o.done ? '+' + o.xp : ''}</span></div>`).join('')}
@@ -2501,6 +2522,18 @@
       const out = s.xi[si].p, inn = s.bench[bi];
       if (E.substitute(m, us, si, bi)) { m.side[us].lastManual = m.minute; updateMatchUI([{ t: 'sub', side: us, min: m.minute, out: out ? out.n : '', in: inn.n }]); if (out) delete out._hurt; }
       U.sheet.subOut = null; renderSheet();
+    },
+    subAux: el => {
+      const m = U.match, us = m.userSide; const t = conselho(m).trocas[+el.dataset.i]; if (!t) return;
+      const out = m.side[us].xi[t.sai].p;
+      const ok = t.tipo === 'recompor' ? E.recompor(m, us, t.sai, t.bi, t.vaga) : E.substitute(m, us, t.sai, t.bi);
+      if (ok) { m.side[us].lastManual = m.minute; if (out) delete out._hurt; updateMatchUI([{ t: 'sub', side: us, min: m.minute, out: t.saiN, in: t.entraN }]); }
+      U.sheet.subOut = null; renderSheet();
+    },
+    bancoVisto: () => { const k = G.conselhoBanco(S); if (k) S.bancoVisto = chaveBanco(k); save(); render(); },
+    bancoEntra: el => {
+      const lu = S.lineup, i = +el.dataset.i, pid = S.players[el.dataset.id].id; const sai = lu.slots[i]; const b = (lu.bench || []).indexOf(pid);
+      lu.slots[i] = pid; if (b >= 0) lu.bench[b] = sai; S.lineupFrom = null; S.trocouUmaVez = true; save(); render(); toast(`${esc(S.players[pid].n)} entra no time titular.`, '', 2200);
     },
     momentGo: () => {
       const m = U.match, us = m.userSide; const s = m.side[us];

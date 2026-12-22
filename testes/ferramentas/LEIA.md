@@ -71,3 +71,12 @@ Depois de um push, espere a Vercel publicar (uns 15 a 60 s) antes de rodar.
 ## O que não está aqui de propósito
 
 O teste de pagamento ponta a ponta (cria conta de teste em produção e abre o Mercado Pago) ficou fora do repositório: mexe no banco de produção e o Pedro pediu para não mexer em pagamento agora. Se precisar, peça ao Pedro antes.
+
+## analise.cjs e posturas-temporada.cjs: o auxiliar e a explicação
+
+```bash
+FRASES=10 node testes/ferramentas/analise.cjs 40 500              # previsto x real, acerto do auxiliar e frases de exemplo
+node testes/ferramentas/posturas-temporada.cjs CRU 1,2,3          # pontos por jogo em temporadas inteiras, regra antiga x nova
+```
+
+Rode os dois sempre que mexer em `rates`, `MENT` ou `P` no `engine.js`: o conselho usa as mesmas fórmulas, mas `CONV` e `AMANHA.preco` (`analise.js`) foram medidos com a calibração de hoje. A linha "chances reais / previstas" deve ficar entre 0,95 e 1,05.

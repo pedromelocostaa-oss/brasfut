@@ -4,6 +4,7 @@
   const NODE = typeof module !== 'undefined' && module.exports;
   const E = NODE ? require('./engine.js') : root.Engine;
   const C = NODE ? require('./comps.js') : root.Comps;
+  const A = NODE ? require('./analise.js') : root.Analise;
 
   const WEEKS = C.WEEKS; // 73 datas: 46 fins de semana e 27 datas de meio de semana das copas
   const SEASON_WEEKS = C.SEASON_WEEKS; // 46 fins de semana
@@ -544,9 +545,33 @@
 
   function suggestMent(st) {
     const fx = userFixture(st); if (!fx) return 'equilibrada';
-    // Sugestão do auxiliar pelo motor novo: mais forte vai para cima; mais fraco, principalmente fora, se fecha.
-    const d = strength(st, st.coach.club) - strength(st, fx.opp) + (fx.neutral ? 0 : fx.isHome ? 1.5 : -1.5);
-    return d >= 1.5 ? 'ofensiva' : d <= -3 ? 'retranca' : d <= -1 ? 'defensiva' : 'equilibrada';
+    // A mesma conta do auxiliar durante o jogo, feita do minuto zero: assim o conselho de antes e o do intervalo não se contradizem.
+    return A.posturas(jogoPrevisto(st, fx)).rec;
+  }
+  // mata-mata: na ida importa o saldo levado; na volta e no jogo único, passar de fase
+  function mataDe(st, fx) {
+    if (!fx.mt.tie) return null; const t = C.tieRef(st.comp, fx.mt.tie); if (!t) return null;
+    const saldo = t.g.reduce((s, g) => s + (t.a === st.coach.club ? g[0] - g[1] : g[1] - g[0]), 0);
+    return { ida: t.g.length + 1 < t.legs, saldo };
+  }
+  // Partida de papel, só para o auxiliar calcular antes do apito. Não sorteia nem mexe em jogador.
+  // O rival entra com o melhor time dele: o técnico não sabe quem vai ser poupado.
+  function jogoPrevisto(st, fx = userFixture(st)) {
+    const lu = st.lineup; const eu = userSide(st); st.lineup = lu;
+    const adv = squadOf(st, fx.opp); const al = E.autoLineup(adv, st.clubs[fx.opp].formation);
+    const ele = { club: fx.opp, xi: E.lineupFrom(fx.opp, st.players, al), bench: [], ment: E.aiMentality(strength(st, fx.opp) - strength(st, st.coach.club), !fx.isHome && !fx.neutral), persona: null, morale: 50 };
+    const lado = s => { const x = { fit: 1, ana: 1, alt: 1, spBonus: 0, reds: 0, subs: 0, crowd: null, heat: null, ...s }; const cap = E.takerOf(x, 'cap'); x.capBonus = cap ? E.capBonus(cap.p) : 0; x.sec = E.sectors(x.xi.filter(o => o.p), { persona: x.persona, morale: x.morale + x.capBonus }); return x; };
+    const side = fx.isHome ? [lado(eu), lado(ele)] : [lado(ele), lado(eu)];
+    if (!fx.neutral) { side[0].crowd = crowd(st, fx.h, fx.mt).fill; side[0].heat = formOf(st, fx.h); side[0].alt = altFactor(st, fx.h, fx.a); }
+    return { minute: 0, score: [0, 0], side, neutral: fx.neutral, userSide: fx.isHome ? 0 : 1, mata: mataDe(st, fx) };
+  }
+  // quem está sobrando no banco e por quê (analise.js); null quando não há nada a dizer
+  function conselhoBanco(st) {
+    const me = st.coach.club; const lu = st.lineup; if (!lu || !lu.slots) return null;
+    const div = st.clubs[me].div; const rivais = Object.values(st.clubs).filter(c => c.div === div && c.id !== me).slice(0, 24); if (!rivais.length) return null;
+    const secs = rivais.map(c => E.sectors(E.lineupFrom(c.id, st.players, E.autoLineup(squadOf(st, c.id), c.formation)).filter(o => o.p), {}));
+    const secRival = Object.fromEntries(Object.keys(secs[0]).map(k => [k, secs.reduce((a, x) => a + x[k], 0) / secs.length]));
+    return A.conselhoBanco({ elenco: squadOf(st, me), formacao: lu.formation, livre: lu.livre && lu.livre.length === 11 ? lu.livre : null, slots: lu.slots, secRival, ctx: { persona: st.coach.persona, morale: st.morale } });
   }
 
   // altitude: mandante acima de 2.500 m contra visitante de baixo ganha vantagem extra (até 10%)
@@ -560,6 +585,7 @@
     const m = E.newMatch({ home: fx.isHome ? me : opp, away: fx.isHome ? opp : me, rng, neutral: fx.neutral });
     m.userSide = fx.isHome ? 0 : 1; m.fx = fx; m.mt = fx.mt; m.auxNotes = me.notes || [];
     m.strength = [strength(st, fx.h), strength(st, fx.a)];
+    m.mata = mataDe(st, fx); m.conselho = conselhoBanco(st); A.registra(m);
     return m;
   }
 
@@ -790,12 +816,15 @@
     report.evolutions.forEach(e => pushNews(st, 'evo', `${e.n} evolui: ${e.from} → ${e.to}.`));
     const lk = leagueKey(st); const lead = sortedTable(st, lk)[0];
     if (lead && lead.j > 0 && st._lastLeader !== lk + lead.id && (lk === 'A' || lk === st.clubs[me].div)) { if (st._lastLeader && st._lastLeader.startsWith(lk)) pushNews(st, 'leader', `${st.clubs[lead.id].name} assume a liderança da ${C.DIV_NAME[lk] || 'liga'} com ${lead.p} pontos.`); st._lastLeader = lk + lead.id; }
+    // antes de limpar os dados temporários da partida: a explicação lê o fôlego do fim do jogo
+    const analise = userMatch ? A.explica(userMatch, userMatch.side.map(s => st.clubs[s.club].name), userMatch.conselho) : null;
     clearTemp(st); recoverAll(st);
     report.position = position(st); report.res = res; report.gf = gf; report.ga = ga; report.round = st.round + 1;
     if (ures) {
       report.mvp = (() => { let best = null; Object.entries(ures.ratings).forEach(([pid, r]) => { if (!best || r > best.r) best = { id: +pid, r, n: st.players[pid].n, club: st.players[pid].club }; }); return best; })();
       report.myRatings = Object.entries(ures.ratings).filter(([pid]) => st.players[pid].club === me).map(([pid, r]) => ({ id: +pid, n: st.players[pid].n, pos: st.players[pid].pos, r })).sort((a, b) => b.r - a.r);
       st.lastMatch = { round: st.round + 1, fx, label: fx.label, score: userMatch.score.slice(), events: userMatch.events.filter(e => e.t !== 'chance' || e.xg > 0.2),
+        analise,
         // numeros da partida para a tela de fim de jogo; guardados crus, sem objeto de jogador junto
         stats: { poss: userMatch.minute ? userMatch.possAcc / userMatch.minute : 0.5, us: userMatch.userSide,
           lado: [0, 1].map(i => ({ shots: userMatch.side[i].shots, onTarget: userMatch.side[i].onTarget, xg: userMatch.side[i].xg, cards: userMatch.side[i].cards.length })) } };
@@ -1954,6 +1983,6 @@
     return `${s}R$ ${a.toLocaleString('pt-BR')}`;
   }
 
-  const api = { FDS_ANO, maintBase, SILENCIO, NIVEL, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, QUEDA_DEMISSAO, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
+  const api = { jogoPrevisto, conselhoBanco, mataDe, FDS_ANO, maintBase, SILENCIO, NIVEL, BICHO, bicho, BICHO_POL, bichoPol, ALERTA, alertaTexto, WEEKS, SEASON_WEEKS, isMid, abreSponsor, PRECOS, PASSE_DATA, temPasse, passeNaHora, passeTrava, passeInfo, ativarPasse, CONT_PRIZE, USD, contGroups, WINDOWS, LEVELS, LEVEL_TITLES, UNLOCKS, UNLOCK_TXT, bonusNivel, ACH, TICKET, CUP_QUOTA, cupQuota, CAP_MAX, capAt, rngFor, hashSeed, levelFromXp, formationsFor, squadOf, wageBill, strength, windowOpen, windowInfo, strengthRanks, divClubs, targetFor, newCareer, startSeason, weekFixtures, userFixture, nextUserWeek, leagueKey, sortedTable, position, prepareUserMatch, suggestMent, sponsorOffers, signSponsor, sponsorPending, sponsorPerf, migrate, BRANDS, withB, finishRound, simWeek, askPrice, sellerAsk, disposition, interest, marketWage, buyTerms, signPlayer, loanTerms, loanIn, INTEREST_OK, mValue, prestige, loanFee, respondOffer, endLoans, aiMarketTick, marketList, wageRoom, makeOffer, acceptOffer, quickSell, auctionBid, auctionRivalTick, auctionClose, nextSeason, restartAfterFire, fireOffers, QUEDA_DEMISSAO, fmt, userSide, LIC, LIC_ORDER, COURSES, life, hasLic, licNeed, xpMult, studyOptions, startStudy, answerPresser, answerEvent, checkLicense, PRESETS, PRESET_COMP, compKind, savePreset, loadPreset, applyPresetFor, INFRA, PROSPECTS, TICKET_MULT, TICKET_NAME, BASE_MAX, PENEIRA_WEEK, SQUAD_MAX, infra, infraCost, infraStart, infraMaint, infraLabel, ctBonus, crowd, formOf, lojaInfo, idolOf, kitPrice, promoteProspect, releaseProspect, verbaInfo, askVerba };
   if (NODE) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

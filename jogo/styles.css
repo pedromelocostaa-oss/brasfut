@@ -891,3 +891,19 @@ select.txt { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 1
 /* Celular estreito: a velocidade vira um botão só que alterna 1×, 2× e 4×, para a barra da partida caber. */
 @media (max-width: 430px) { .hide-xs { display: none !important; } }
 @media (min-width: 431px) { .only-xs { display: none !important; } }
+
+/* auxiliar na partida e "por que esse resultado" */
+.aux-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--ouro-suave); font-size: 14px; }
+.aux-troca { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.eyebrow + .aux-troca { border-top: 0; }
+.aux-troca .who { flex: 1; min-width: 0; }
+.aux-troca .who > b, .aux-troca .who > span { display: block; }
+.aux-troca .who > span { font-size: 13px; color: var(--tinta2); }
+.mot { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.mot > span:last-child { flex: 1; min-width: 0; }
+.mot > span:last-child > * { display: block; }
+.mot .sinal { flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 900; }
+.mot.bom .sinal { background: var(--verde-suave); }
+.mot.ruim .sinal { background: var(--cartao-suave); }
+.porque .head { flex-wrap: wrap; gap: 6px 12px; }
+.aux-ch { display: grid; gap: 4px; margin: 8px 0; padding: 8px 0; border-top: 1px solid rgba(128,128,128,.3); border-bottom: 1px solid rgba(128,128,128,.3); }

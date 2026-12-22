@@ -8,6 +8,7 @@ Jogo de técnico de futebol brasileiro, no ar em https://prancheta-fc-one.vercel
 jogo/        código do jogo
   engine.js    motor de partida, atributos, bola parada, posturas (sem DOM)
   comps.js     calendário, tabelas, mata-mata (sem DOM)
+  analise.js   por que o resultado saiu assim e conselhos do auxiliar (sem DOM, sem sorteio)
   game.js      regras de carreira, economia, mercado, estrutura, patrocínio (sem DOM)
   ui.js        interface (único arquivo com DOM)
   nuvem.js     conta, save na nuvem, pagamento e cupom (Supabase)
@@ -33,7 +34,7 @@ node testes/ferramentas/sim.cjs CRU 1 7                         # uma temporada 
 node testes/test_career.js                                      # 6 carreiras de uma temporada (rodar da raiz)
 ```
 
-Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node sem navegador. Use isso para simular temporadas antes de mexer na tela. Detalhes em `testes/ferramentas/LEIA.md`.
+Os quatro arquivos de regra (`engine.js`, `comps.js`, `analise.js`, `game.js`) rodam no Node sem navegador. Use isso para simular temporadas antes de mexer na tela. Detalhes em `testes/ferramentas/LEIA.md`.
 
 ## Publicação
 

@@ -85,3 +85,16 @@ Itens 48 a 101 estão em `auditoria-temporada-completa.md`, com o estado de cada
 - **Placar no celular:** escudo e sigla dos dois times.
 - **Janela:** a data de fechar e abrir sai do calendário (`windowInfo().data`). Antes somava fins de semana à data atual e errava por causa do meio de semana.
 - **Loja:** manutenção sai da margem da loja, não da folha, e o custo das obras caiu. Retorno do nível 2 entre 7 e 13 meses nos 156 clubes. A estimativa da tela conta só fins de semana, que é quando a loja vende.
+
+## Explicação do resultado e auxiliar novo (22/12/2026)
+
+Tudo sai de `jogo/analise.js`, com as fórmulas do motor e sem sorteio. Medições de `testes/ferramentas/analise.cjs` e `posturas-temporada.cjs`.
+
+- **Por que esse resultado (pós-jogo):** até três motivos, na ordem do peso. A cada minuto a análise refaz a conta sem um fator (expulsão, cansaço, improviso, postura, mando, moral, elenco) e guarda a diferença de saldo. Chances x gols vira "pontaria" ou "goleiro". A frase "venceria X de cada 10" é conta exata sobre as finalizações que aconteceram. Fator abaixo de 0,12 gol não aparece. Carreira salva antes desta versão mostra o cartão a partir do próximo jogo.
+- **Auxiliar na partida (`conselhoJogo`):** projeta os minutos que faltam em cada postura, com placar, expulsões, fôlego, postura do rival e, no mata-mata, o placar somado. Erro médio da chance de vitória: 1,3 ponto percentual em 40 situações, contra 500 simulações cada.
+- **O preço de amanhã (`AMANHA.preco`):** olhando só a partida, a pressão total ganharia quase sempre. Na temporada ela cansa e suspende, e o ganho some. O conselho desconta isso.
+- **Resultado do conselho em temporadas inteiras:** 48 temporadas por jeito de jogar (6 clubes, 8 sementes que não entraram na calibração). Regra antiga 1,45 ponto por jogo; nova 1,54 antes do jogo e 1,58 seguindo também durante a partida. Margem de erro da diferença: cerca de 0,03.
+- **Trocas sugeridas:** cansaço, lesão, risco do amarelado e recompor o setor depois de expulsão. Não somaram ponto mensurável, mas os vermelhos caíram de 0,30 para 0,23 por jogo.
+- **A partida para em toda expulsão**, dos dois lados, até os 87'.
+- **Destaque no banco (`conselhoBanco`):** compara as outras formações contra o rival médio da divisão. Só manda trocar com ganho de 0,05 gol por jogo ou mais; senão explica por que manter.
+- **Achado de balanceamento, sem mexer:** no motor atual a equilibrada e a defensiva quase nunca são a melhor escolha. O auxiliar indica ofensiva em cerca de 80% dos jogos e retranca em quase todo o resto.
