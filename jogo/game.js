@@ -31,29 +31,32 @@
   function bicho(wb, res, mult) { return Math.round(wb * (BICHO[res] || 0) * (mult == null ? 1 : mult) / 1000) * 1000; }
 
   // ---------- Passe de Técnico ----------
-  // A primeira meia temporada é de graça: estadual inteiro e os 19 jogos do primeiro turno.
+  // O estadual é de graça; quando ele acaba, o jogo pede o passe (decisão do Pedro, 29/12/2026).
+  // Carreira começada antes disso guarda o combinado antigo: grátis até o fim do primeiro turno.
   // Dali em diante o jogo pede o passe. PASSE_TRAVA desliga a trava enquanto o pagamento
   // não está ligado de verdade: a tela aparece, explica e deixa seguir.
-  const PASSE_DATA = C.ligaWeek(18);             // domingo do fim do primeiro turno
+  const PASSE_DATA = C.ligaWeek(0) - 1;          // última data antes do Brasileirão: o estadual já acabou
+  const PASSE_DATA_ANTIGA = C.ligaWeek(18);      // domingo do fim do primeiro turno
+  const passeData = st => st.passeRegra === 'estadual' ? PASSE_DATA : PASSE_DATA_ANTIGA;
   const PASSE_TRAVA = true;                       // vira true quando a cobrança estiver no ar
   const PRECOS = {
     passe: {
       id: 'passe', nome: 'Passe de Técnico', preco: 5900, tipo: 'uma vez',
       itens: [
-        'O resto da temporada depois do primeiro turno',
+        'O Brasileirão inteiro, na série do seu clube',
         'Temporadas sem limite, de 2026 em diante',
-        'Mata-mata da Libertadores e da Sul-Americana, se o clube se classificar',
+        'Libertadores e Sul-Americana, se o clube estiver classificado',
         'Recomeçar com outro clube sem pagar de novo',
       ],
     },
   };
   function temPasse(st) { return !!(st.passe && st.passe.ativo); }
   // true quando o jogador chegou no ponto em que o jogo pede o passe
-  function passeNaHora(st) { return !temPasse(st) && (st.round > PASSE_DATA || (st.history || []).length > 0); }
+  function passeNaHora(st) { return !temPasse(st) && (st.round > passeData(st) || (st.history || []).length > 0); }
   function passeTrava(st) { return PASSE_TRAVA && passeNaHora(st); }
   function passeInfo(st) {
-    return { naHora: passeNaHora(st), trava: passeTrava(st), tem: temPasse(st), data: PASSE_DATA,
-      faltam: Math.max(0, PASSE_DATA - st.round), precos: PRECOS };
+    return { naHora: passeNaHora(st), trava: passeTrava(st), tem: temPasse(st), data: passeData(st), regra: st.passeRegra || 'turno',
+      faltam: Math.max(0, passeData(st) - st.round), precos: PRECOS };
   }
   function ativarPasse(st, id) { st.passe = { ativo: true, tipo: id, desde: { y: st.year, r: st.round + 1 } }; return st.passe; }
   // janelas: do início até a 3ª rodada e da 16ª à 21ª rodada do Brasileirão (datas base 0)
@@ -229,7 +232,7 @@
   // primeira data em que o clube do jogador entra em campo
   function primeiraData(st, id) { for (let w = 0; w < WEEKS; w++) { if (C.fixturesOf(st.comp, w).some(m => m.h === id || m.a === id)) return w; } return 0; }
   function newCareer(seed, clubId, coachName, persona) {
-    const st = { v: 3, seed, year: 2026, round: 0, coach: { name: coachName || 'Técnico', persona, xp: 0, level: 1, club: clubId }, clubs: {}, players: {}, rosters: {}, comp: null, results: [], news: [], achievements: {}, finance: [], market: { neg: {}, offers: [], auction: null, auctionsDone: [] }, stats: { winStreak: 0, unbeaten: 0, clean: 0 }, history: [], morale: 55, board: { conf: 60 }, lineup: null, lastMatch: null, objectives: [], customForms: [], fired: false, seasonOver: false, bicho: 1, meusJogos: 0 };
+    const st = { v: 3, passeRegra: 'estadual', seed, year: 2026, round: 0, coach: { name: coachName || 'Técnico', persona, xp: 0, level: 1, club: clubId }, clubs: {}, players: {}, rosters: {}, comp: null, results: [], news: [], achievements: {}, finance: [], market: { neg: {}, offers: [], auction: null, auctionsDone: [] }, stats: { winStreak: 0, unbeaten: 0, clean: 0 }, history: [], morale: 55, board: { conf: 60 }, lineup: null, lastMatch: null, objectives: [], customForms: [], fired: false, seasonOver: false, bicho: 1, meusJogos: 0 };
     const rng = rngFor(st, 'gen');
     let id = 1;
     const REAL = (typeof window !== 'undefined' && window.REAL_ROSTERS) || (typeof globalThis !== 'undefined' && globalThis.REAL_ROSTERS) || null;

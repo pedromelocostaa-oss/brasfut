@@ -84,3 +84,7 @@ Rode os dois sempre que mexer em `rates`, `MENT` ou `P` no `engine.js`: o consel
 ## telas-auxiliar.cjs e posturas-expulsao.cjs
 
 `telas-auxiliar.cjs` força uma expulsão na cópia de teste e confere em cinco tamanhos o aviso do banco, o conselho, as trocas e o cartão do pós-jogo. `posturas-expulsao.cjs` compara as cinco posturas na mesma partida, com e sem expulsão.
+
+## Parada do Passe
+
+`node testes/ferramentas/passe.cjs . <pasta das imagens>` (da raiz, depois do build): servidor falso, com e sem passe, carreira antiga, sem internet e larguras. Não cria pagamento de verdade.
