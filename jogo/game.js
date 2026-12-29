@@ -40,10 +40,10 @@
     passe: {
       id: 'passe', nome: 'Passe de Técnico', preco: 5900, tipo: 'uma vez',
       itens: [
+        'O resto da temporada depois do primeiro turno',
         'Temporadas sem limite, de 2026 em diante',
-        'Libertadores e Sul-Americana',
-        'Trocar de clube quando quiser',
-        'Várias carreiras salvas ao mesmo tempo',
+        'Mata-mata da Libertadores e da Sul-Americana, se o clube se classificar',
+        'Recomeçar com outro clube sem pagar de novo',
       ],
     },
   };

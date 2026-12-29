@@ -1699,13 +1699,13 @@
       <p class="small muted" style="margin:0 0 14px">O que você já jogou fica salvo. Estadual e primeiro turno são de graça para sempre, em qualquer carreira. Pagamento único, não é assinatura.</p>
       ${cupomBox()}
       <div class="stack" style="gap:12px">${planoBox(P.passe, true)}</div>
-      <p class="tiny muted" style="margin:12px 0 0">Pagamento único e seguro pelo Mercado Pago. Cartão, Pix ou saldo. O que você já jogou fica salvo, e o passe vale em todas as suas carreiras.</p>`;
+      <p class="tiny muted" style="margin:12px 0 0">Pagamento único e seguro pelo Mercado Pago. Cartão, Pix ou saldo. O que você já jogou fica salvo, e o passe fica na sua conta: se você recomeçar com outro clube, ele continua valendo. O jogo guarda uma carreira por vez.</p>`;
   }
   function passeCard() {
     if (G.temPasse(S)) return '';
     const pi = G.passeInfo(S);
     const txt = pi.naHora
-      ? 'Primeiro turno fechado. O passe libera as temporadas seguintes, as copas da Conmebol e a troca de clube.'
+      ? 'Primeiro turno fechado. O passe libera o resto da temporada, as temporadas seguintes e o mata-mata da Libertadores e da Sul-Americana.'
       : `Grátis até o fim do primeiro turno, que cai em ${T.dateLabel(S.year, pi.data)}. Faltam ${pi.faltam} ${plural(pi.faltam, 'data', 'datas')}.`;
     return `<section class="card" style="${pi.naHora ? 'border-color:var(--ouro);border-width:2px' : ''}"><div class="head"><h2>Passe de Técnico</h2>${pi.naHora ? '<span class="tag gold">Libera com o passe</span>' : `<span class="tag">${brl(G.PRECOS.passe.preco)}</span>`}</div>
       <p class="small" style="margin:0 0 10px">${txt}</p>
