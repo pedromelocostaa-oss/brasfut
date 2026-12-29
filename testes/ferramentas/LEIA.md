@@ -88,3 +88,7 @@ Rode os dois sempre que mexer em `rates`, `MENT` ou `P` no `engine.js`: o consel
 ## Parada do Passe
 
 `node testes/ferramentas/passe.cjs . <pasta das imagens>` (da raiz, depois do build): servidor falso, com e sem passe, carreira antiga, sem internet e larguras. Não cria pagamento de verdade.
+
+## Área de parceiros
+
+`node testes/ferramentas/banco-parceiros.cjs` testa as regras do banco (comissão, 7 dias, repasse, permissões) num banco de mentira; `node testes/ferramentas/parceiros.cjs <pasta das imagens>` faz o caminho inteiro nas telas. Precisam de `@electric-sql/pglite` e `playwright` no NODE_PATH. Nada vai para o Supabase.

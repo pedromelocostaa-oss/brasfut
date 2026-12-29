@@ -37,13 +37,13 @@
 
   function msgErro(cod) {
     const c = String(cod || '').toLowerCase();
-    if (/em_uso|already|registered|been taken|exist/.test(c)) return 'Esse email ja tem conta. Tente entrar.';
-    if (/senha_curta|password|weak/.test(c)) return 'A senha precisa de pelo menos 6 letras ou numeros.';
-    if (/email_invalido|email_address_invalid|invalid.*email/.test(c)) return 'Esse email nao parece valido.';
-    if (/invalid_grant|invalid.*login|invalid.*credential/.test(c)) return 'Email ou senha errados.';
-    if (/not.*confirm/.test(c)) return 'Essa conta ainda nao foi confirmada.';
-    if (/rede|network|fetch|conex/.test(c)) return 'Sem conexao agora. Tente de novo.';
-    return 'Nao deu para conectar agora. Tente de novo.';
+    if (/em_uso|already|registered|been taken|exist/.test(c)) return 'Esse e-mail já tem conta. Tente entrar.';
+    if (/senha_curta|password|weak/.test(c)) return 'A senha precisa de pelo menos 6 letras ou números.';
+    if (/email_invalido|email_address_invalid|invalid.*email/.test(c)) return 'Esse e-mail não parece válido.';
+    if (/invalid_grant|invalid.*login|invalid.*credential/.test(c)) return 'E-mail ou senha errados.';
+    if (/not.*confirm/.test(c)) return 'Essa conta ainda não foi confirmada.';
+    if (/rede|network|fetch|conex/.test(c)) return 'Sem conexão agora. Tente de novo.';
+    return 'Não deu para conectar agora. Tente de novo.';
   }
 
   async function pega(url, opt) {
@@ -154,7 +154,18 @@
     return { passe: !!(arr && arr[0] && arr[0].passe) };
   }
 
-  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, validarCupom, meuPlano };
+  // Chama uma função do banco. comConta = exige a conta aberta. Devolve o que a função devolver ou { erro }.
+  async function rpc(nome, corpo, comConta) {
+    const t = comConta ? await token() : null;
+    if (comConta && !t) return { erro: 'nao_logado' };
+    const r = await pega(REST + '/rpc/' + nome, { method: 'POST', headers: h(t ? { Authorization: 'Bearer ' + t } : {}), body: JSON.stringify(corpo || {}) });
+    if (r._rede) return { erro: 'rede_fora' };
+    if (!r.ok) return { erro: 'falhou' };
+    if (r.status === 204) return { ok: true };
+    return r.json().catch(() => ({ erro: 'falhou' }));
+  }
+
+  const api = { configurada, estaLogado, usuario, cadastrar, entrar, sair, token, baixarSave, subirSave, criarPagamento, validarCupom, meuPlano, rpc };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Nuvem = api;
 })(typeof self !== 'undefined' ? self : this);

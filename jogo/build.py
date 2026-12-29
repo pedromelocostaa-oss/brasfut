@@ -190,3 +190,11 @@ site = (d / 'site.html').read_text().replace('<!--CLUBES-->', '\n'.join(cards))
 (raiz / 'index.html').write_text(site)
 
 print('site', len(site), '|', len(CLUBES), 'clubes |', 'artifact', len(frag), '| pwa', len(pwa), '| versão do cache', ver, '| logos', len(logos), 'de', len(_marcas))
+
+# ---------- páginas de parceiros ----------
+# Usam a mesma conta do jogo e a mesma lista de clubes, sem cópia escrita à mão.
+par = raiz / 'parceiro'
+par.mkdir(exist_ok=True)
+(par / 'nuvem.js').write_text('// Gerado pelo build a partir de jogo/nuvem.js. Não edite aqui.\n' + fontes['nuvem.js'])
+(par / 'clubes.js').write_text('// Gerado pelo build a partir de jogo/clubs.js. Não edite aqui.\nwindow.CLUBES = '
+    + json.dumps([[c[0], c[1], c[4]] for c in sorted(CLUBES, key=lambda c: c[1])], ensure_ascii=False) + ';\n')

@@ -1683,7 +1683,11 @@
   function guardarRef() {
     try {
       const r = new URLSearchParams(location.search).get('ref');
-      if (r && /^[A-Za-z0-9-]{3,24}$/.test(r)) { localStorage.setItem(REF_KEY, r.toUpperCase().replace(/[^A-Z0-9]/g, '')); history.replaceState(null, '', location.pathname); }
+      // tira só o ref do endereço: o ?clube= do mesmo link ainda vai ser lido no start
+      if (r && /^[A-Za-z0-9-]{3,24}$/.test(r)) { localStorage.setItem(REF_KEY, r.toUpperCase().replace(/[^A-Z0-9]/g, '')); const q = new URLSearchParams(location.search); q.delete('ref'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); }
+      // conta uma visita por aparelho para o parceiro do link; só o cupom vai para o servidor
+      const c = refSalvo();
+      if (c && localStorage.getItem('prancheta.refv') !== c && temNuvem()) Nuvem.rpc('registrar_visita', { c }).then(x => { if (x && x.ok) localStorage.setItem('prancheta.refv', c); }).catch(() => {});
     } catch (e) { /* ok */ }
   }
   function cupomBox() {
