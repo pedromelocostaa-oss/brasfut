@@ -8,6 +8,7 @@ Jogo de técnico de futebol brasileiro, no ar em https://prancheta-fc-one.vercel
 jogo/        código do jogo
   engine.js    motor de partida, atributos, bola parada, posturas (sem DOM)
   comps.js     calendário, tabelas, mata-mata (sem DOM)
+  analise.js   por que o resultado saiu assim e conselhos do auxiliar (sem DOM, sem sorteio)
   game.js      regras de carreira, economia, mercado, estrutura, patrocínio (sem DOM)
   ui.js        interface (único arquivo com DOM)
   nuvem.js     conta, save na nuvem, pagamento e cupom (Supabase)
@@ -33,7 +34,7 @@ node testes/ferramentas/sim.cjs CRU 1 7                         # uma temporada 
 node testes/test_career.js                                      # 6 carreiras de uma temporada (rodar da raiz)
 ```
 
-Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node sem navegador. Use isso para simular temporadas antes de mexer na tela. Detalhes em `testes/ferramentas/LEIA.md`.
+Os quatro arquivos de regra (`engine.js`, `comps.js`, `analise.js`, `game.js`) rodam no Node sem navegador. Use isso para simular temporadas antes de mexer na tela. Detalhes em `testes/ferramentas/LEIA.md`.
 
 ## Publicação
 
@@ -47,9 +48,18 @@ Os três arquivos de regra (`engine.js`, `comps.js`, `game.js`) rodam no Node se
 - **Pagamento:** funções `criar-pagamento` e `mp-webhook`; tabelas `profiles` (passe), `pagamentos`, `checkouts` (gravado antes de ir ao Mercado Pago). O webhook nunca recebeu um pagamento real: o caminho "pagou, passe liberado" ainda não foi provado em produção. Não mexer em pagamento sem o Pedro pedir. Testes nunca concluem pagamento no checkout.
 - **Parceiros (30% de comissão):** cupom validado na tabela `cupons` (RPC `validar_cupom`); link `?ref=CODIGO` preenche o cupom. Cadastrar: `insert into cupons (codigo, parceiro, contato) values ('JOAOFC', 'João', '@joao');`. Repasse: `select * from repasses;`. O cupom `TESTECRIADOR` existe desativado, só para teste.
 - **Patrocínio:** decisão definitiva até o fim do contrato, sem botão de "recomendado". A tela mostra toda a informação (por mês, duração, luvas, bônus, garantido, média por temporada, vale até) e pede confirmação. Paga 12 parcelas por temporada, dezembro incluído. As marcas são reais, por nome, sem logo: decisão do Pedro, não trocar por inventadas.
-- **Motor:** posturas recalibradas em 21/12 (mais forte ganha mais atacando, mais fraco perde menos se fechando). Série A em cerca de 2,5 gols por jogo. Antes de mexer em `MENT` ou `P` no `engine.js`, rode `testes/ferramentas/tune.cjs` e `sim.cjs` com várias sementes.
+- **Motor:** posturas recalibradas em 29/12 (atacar sempre rende o mesmo que nunca mexer; o ganho vem de escolher pela partida). Série A em cerca de 2,5 gols por jogo. Antes de mexer em `MENT` ou `P` no `engine.js`, rode `testes/ferramentas/tune.cjs` e `sim.cjs` com várias sementes.
 - **Carreira:** curva de nível em `LEVELS` e desbloqueios em `NIVEL` (`game.js`); o nível nunca cai. Demitido só recebe proposta de clube com pelo menos `QUEDA_DEMISSAO` (4) a menos de força ou da série de baixo.
+- **Publicado em 29/12/2026, com o sim do Pedro:** cartão "Por que esse resultado", auxiliar novo, posturas recalibradas, privacidade e termos novos. Detalhes no fim de `docs/prancheta-backlog.md`.
+- **Pesquisa e ideias:** `docs/benchmark-e-ideias.md` (concorrentes, licenças e lista de melhorias com o estado de cada uma).
 - **Pendências e histórico:** `docs/auditoria-temporada-completa.md` (itens 48 a 101, com o que foi feito) e `docs/prancheta-backlog.md`.
+
+## Como trabalhar com o Pedro
+
+- Explique em português simples, sem jargão, dizendo o que muda para quem joga.
+- Direto e cético: corrija quando ele estiver errado, não valide por educação. Sem travessão longo.
+- Mostre a tela antes de publicar e peça o sim. Um sim vale só para aquela publicação.
+- Trabalhe num ramo próprio e envie o ramo para o GitHub antes de encerrar, para nada ficar só na máquina.
 
 ## Convenções
 

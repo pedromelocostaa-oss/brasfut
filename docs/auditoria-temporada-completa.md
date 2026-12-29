@@ -286,6 +286,21 @@ Antes: retranca era a pior em todos os cenários. Agora quem é mais forte ganha
 
 Robô que escolhe a postura pela força (8 temporadas, Cruzeiro): média de 69,7 pontos na Série A, 2 títulos. Robô que nunca mexe: 58,9 pontos. Escolher postura vale cerca de 11 pontos por temporada.
 
+### Segunda recalibração (29/12/2026, aprovada pelo Pedro)
+
+Depois da primeira, a ofensiva ainda rendia de 0,12 a 0,19 ponto a mais que a equilibrada em qualquer jogo, e o auxiliar só sabia sugerir ofensiva. Agora ofensiva e pressão criam mais, mas abrem bem mais a defesa. Medido com os 20 clubes da Série A, 6 sementes, 480 temporadas por versão. Pontos por jogo, somando todas as competições:
+
+| Jeito de jogar | Antes | Agora |
+|---|---|---|
+| Sempre ofensiva | 1,64 | 1,49 |
+| Sempre equilibrada | 1,45 | 1,48 |
+| Sempre retranca | 1,45 | 1,43 |
+| Seguindo o auxiliar | 1,72 | 1,61 |
+
+Quanto o auxiliar sugere ofensiva antes do jogo: clube grande de 99% para 84%, médio de 98% para 66%, pequeno de 72% para 29%.
+
+Custos: seguir o auxiliar rende cerca de 4 pontos a menos num Brasileirão, e só com as posturas os gols por jogo da Série A no `sim.cjs` subiram de 2,53 para 2,65 (8 sementes, 1 temporada). Por isso `P.baseChances` baixou de 9,6 para 9,2, o que trouxe a média de volta a 2,53. A tabela acima foi medida antes dessa redução. O `AMANHA.preco` do `analise.js` não foi medido de novo.
+
 ## Pendências
 
 - 95 (webhook real) e link de parceiro: fora deste ciclo por decisão do Pedro.
