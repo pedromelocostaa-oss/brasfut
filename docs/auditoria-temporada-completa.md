@@ -299,7 +299,7 @@ Depois da primeira, a ofensiva ainda rendia de 0,12 a 0,19 ponto a mais que a eq
 
 Quanto o auxiliar sugere ofensiva antes do jogo: clube grande de 99% para 84%, médio de 98% para 66%, pequeno de 72% para 29%.
 
-Custos: seguir o auxiliar rende cerca de 4 pontos a menos num Brasileirão, e só com as posturas os gols por jogo da Série A no `sim.cjs` subiram de 2,53 para 2,65 (8 sementes, 1 temporada). Por isso `P.baseChances` baixou de 9,6 para 9,2, o que trouxe a média de volta a 2,53. A tabela acima foi medida antes dessa redução. O `AMANHA.preco` do `analise.js` não foi medido de novo.
+Custos: seguir o auxiliar rende cerca de 4 pontos a menos num Brasileirão, e os gols por jogo da Série A no `sim.cjs` subiram de 2,53 para 2,65 (8 sementes, 1 temporada). Baixar `P.baseChances` de 9,6 para 9,2 traz a média de volta a 2,53, mas o Pedro decidiu não reduzir por enquanto (29/12/2026). O `AMANHA.preco` do `analise.js` não foi medido de novo.
 
 ## Pendências
 
