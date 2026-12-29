@@ -17,7 +17,7 @@ const CLUBE = process.env.CLUBE || 'CRU';
   await click(`[data-act="onbClub"][data-id="${CLUBE}"]`);
   await click('[data-act="onbPick"]');
   await click('[data-act="onbStart"]');
-  const ordem = ['momentGo', 'closeSheet', 'signSponsor', 'spConf', 'skip', 'finishMatch', 'postDone', 'play', 'skipTo'];
+  const ordem = ['momentGo', 'closeSheet', 'signSponsor', 'spConf', 'skip', 'finishMatch', 'postDone', 'play', 'skipTo', 'skipWeek'];
   let porta = false, n = 0;
   while (n++ < 60) {
     if (await vis('input[type=email]')) { porta = true; break; }
