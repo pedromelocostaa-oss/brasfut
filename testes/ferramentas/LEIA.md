@@ -11,7 +11,7 @@ node testes/ferramentas/sim.cjs CRU 2 7          # clube, temporadas, semente
 SMART=1 node testes/ferramentas/sim.cjs CRU 1 31 # escolhe a postura pela força do rival
 ```
 
-Mostra posição, pontos, confiança, caixa, nível, copas e artilheiro por temporada, e no fim gols por jogo da Série A e vitórias do mandante. Referência em 21/12/2026: Série A entre 2,47 e 2,51 gols por jogo (real 2025: cerca de 2,5), mandante vence 44 a 45% e empata 24 a 25%.
+Mostra posição, pontos, confiança, caixa, nível, copas e artilheiro por temporada, e no fim gols por jogo da Série A e vitórias do mandante. Referência em 21/12/2026: Série A entre 2,47 e 2,51 gols por jogo (real 2025: cerca de 2,5), mandante vence 44 a 45% e empata 24 a 25%. Com as posturas de 29/12/2026 a Série A foi a 2,65 gols por jogo na primeira temporada (2,62 a 2,76 em três temporadas).
 
 Uma temporada sozinha varia muito. Para decidir balanceamento, rode 8 sementes ou mais.
 
@@ -24,7 +24,7 @@ N=400 node testes/ferramentas/tune.cjs
 N=400 MENT='{"retranca":{"expose":0.6}}' node testes/ferramentas/tune.cjs
 ```
 
-Calibração atual (21/12/2026): forte em casa, pressão 2,06 e retranca 1,86; fraco fora, retranca 1,04 e equilibrada 0,87.
+Calibração atual (29/12/2026): forte em casa, pressão 1,88, equilibrada 1,87 e retranca 1,76; fraco fora, defensiva 1,00, retranca 0,97 e pressão 0,85.
 
 ## copia_teste.sh: a cópia local sem travas
 

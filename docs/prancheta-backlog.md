@@ -97,4 +97,4 @@ Tudo sai de `jogo/analise.js`, com as fórmulas do motor e sem sorteio. Mediçõ
 - **Trocas sugeridas:** cansaço, lesão, risco do amarelado e recompor o setor depois de expulsão. Não somaram ponto mensurável, mas os vermelhos caíram de 0,30 para 0,23 por jogo.
 - **A partida para em toda expulsão**, dos dois lados, até os 87'.
 - **Destaque no banco (`conselhoBanco`):** compara as outras formações contra o rival médio da divisão. Só manda trocar com ganho de 0,05 gol por jogo ou mais; senão explica por que manter.
-- **Achado de balanceamento, sem mexer:** no motor atual a equilibrada e a defensiva quase nunca são a melhor escolha. O auxiliar indica ofensiva em cerca de 80% dos jogos e retranca em quase todo o resto.
+- **Achado de balanceamento, sem mexer:** no motor atual a equilibrada e a defensiva quase nunca são a melhor escolha. O auxiliar indica ofensiva em cerca de 80% dos jogos e retranca em quase todo o resto. **Resolvido em 29/12/2026** com a segunda recalibração das posturas (ver `docs/auditoria-temporada-completa.md`).
