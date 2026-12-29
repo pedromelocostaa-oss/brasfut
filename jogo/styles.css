@@ -510,7 +510,7 @@ input.txt { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12
 .offer .tag { justify-self: start; }
 .offer .fin { font-size: 14px; }
 .offer .offer-txt { margin: 0; }
-.brandmark { display: grid; gap: 1px; padding: 10px 12px; border-radius: 10px; background: var(--placar); color: var(--placar-tx); border-left: 6px solid var(--bs, var(--ima)); min-width: 0; }
+.brandmark { display: grid; gap: 1px; padding: 10px 12px; border-radius: 10px; background: var(--mf, var(--placar)); color: var(--mt, var(--placar-tx)); border-left: 6px solid var(--bs, var(--ima)); min-width: 0; }
 .brandmark b { font-family: var(--f-display); font-weight: 900; font-size: 22px; line-height: 1; text-transform: uppercase; letter-spacing: .01em; overflow-wrap: anywhere; }
 .brandmark span { font-size: 12px; font-weight: 700; opacity: .85; }
 .brandmark.sm { display: inline-grid; padding: 3px 8px; border-radius: 6px; }

@@ -337,7 +337,7 @@
 
   function pushNews(st, type, txt) { st.news.unshift({ y: st.year, r: st.round + 1, type, txt }); if (st.news.length > 80) st.news.length = 80; }
   // ---------- patrocinio (marcas ficticias do prototipo) ----------
-  // Empresas reais citadas so pelo nome, sem logo e sem cores de marca, como patrocinadoras
+  // Empresas reais citadas pelo nome e pela cor (cores em MARCA_COR, no ui.js), sem logo, como patrocinadoras
   // ficticias. Decisao do Pedro, que conhece o risco. Nao desenhar o logo de nenhuma delas:
   // o nome num jogo e uma coisa, o logo afirma um patrocinio que nao existe.
   const BRANDS = [
@@ -366,9 +366,11 @@
   function sponsorPerf(st) {
     // campanha atual (ou a última) contra o lugar esperado pelo elenco (ranking de força):
     // cada posição acima vale +2%, abaixo −2%, entre −15% e +15%. Na média, um time que rende o que o elenco vale fica em 0%.
-    if (st.round === 0 && !(st.history || []).length) return 1;
+    // Antes do primeiro jogo da liga a tabela está em ordem alfabética: não vale como campanha.
+    const comecou = sortedTable(st).some(r => r.j > 0);
+    if (!comecou && !(st.history || []).length) return 1;
     const exp = st.board && st.board.rankStrength; if (!exp) return 1;
-    const pos = st.round > 0 ? position(st) : st.history[st.history.length - 1].pos;
+    const pos = comecou ? position(st) : st.history[st.history.length - 1].pos;
     return Math.max(0.85, Math.min(1.15, 1 + (exp - pos) * 0.02));
   }
   function sponsorOffers(st) {
@@ -406,6 +408,8 @@
       delete inf.stock; delete inf.auto; delete inf.missed; if (!inf.boosts) inf.boosts = [];
       if (inf.hype > 1.6) inf.hype = 1.6;
     });
+    // carreira criada quando o patrocínio vinha antes da estreia: as propostas esperam o primeiro jogo
+    if (!st.sponsor && !st.meusJogos && !(st.history || []).length && (st.sponsorOffers || []).length) { st.sponsorOffers = []; st.sponsorAberto = false; }
     // marcas antigas (ficticias) viram empresas da lista atual, mantendo os valores do contrato
     const known = b => b && BRANDS.some(x => x.id === b.id);
     if ((st.sponsorOffers || []).some(o => !known(o.brand))) st.sponsorOffers = sponsorOffers(st);
@@ -783,7 +787,7 @@
       }
     });
     infraWeek(st, report, res, fx, mid, payday, mesNome);
-    abreSponsor(st);
+    if (st.meusJogos) abreSponsor(st); // quem folga na primeira data só recebe proposta depois de jogar
     // prêmios da CONMEBOL nos jogos de grupo: mando de campo e vitória
     if (userMatch && fx && (fx.mt.comp === 'LIB' || fx.mt.comp === 'SUL') && fx.mt.key) {
       const K = fx.mt.comp === 'LIB' ? 'L' : 'S';

@@ -817,12 +817,11 @@
   function vCentral() {
     if (S.fired) return vFired();
     const avTela = avisoTelaInicio('topo');
-    // Antes de entrar em campo, a primeira decisão é o patrocinador. Enquanto
-    // estiver pendente, a Central mostra só essa escolha, sem o campo e sem o
-    // botão Jogar. Depois de escolher, a Central abre normal.
+    // As propostas de patrocínio chegam depois do primeiro jogo. Enquanto a escolha
+    // estiver pendente, a Central mostra só ela, sem o botão Jogar.
     if (G.sponsorPending(S) && !S.seasonOver) return `${avTela}<div class="onb stack" style="max-width:1000px;gap:16px">
       <div class="row">${badge(me(), 'lg')}<div><div class="eyebrow">${esc(club(me()).name)} · ${DIVN[club(me()).div]}</div><h1 style="font-size:clamp(26px,5vw,40px);line-height:1">Escolha seu patrocinador</h1></div></div>
-      <p class="small muted" style="margin:0">É a primeira decisão, antes de entrar em campo. A marca fica na camisa e paga todo mês. Assim que você escolher, o jogo abre com o próximo jogo e o botão de jogar.</p>
+      <p class="small muted" style="margin:0">${(S.meusJogos || 0) <= 1 ? 'Você estreou, e as marcas já querem aparecer. ' : ''}A marca fica na camisa e paga todo mês. Assim que você escolher, aparece o próximo jogo.</p>
       ${sponsorCard()}
     </div>`;
     // coluna 1: proximo jogo + objetivos
@@ -947,20 +946,35 @@
   }
 
   // ---------- patrocinio ----------
-  // nome da empresa no nosso estilo (sem logo e sem as cores da marca); a faixa lateral usa a cor do setor, da nossa paleta
+  // SECTOR: cor da nossa paleta para marca que não esteja em MARCA_COR
   const SECTOR = { 'Banco': 'ima', 'Banco digital': 'ima', 'Pagamentos': 'ima', 'Bebidas': 'cartao', 'Alimentos': 'ouro', 'Tecnologia': 'verde', 'Telefonia': 'verde', 'Varejo': 'ouro', 'Moda': 'cartao', 'Beleza': 'cartao', 'Limpeza': 'verde', 'Energia': 'ouro', 'Combustível': 'ouro', 'Aviação': 'ima', 'Saúde': 'verde', 'Aluguel de carros': 'verde', 'Automóveis': 'ima', 'Delivery': 'cartao' };
-  function brandMark(b, sm) { return `<span class="brandmark ${sm ? 'sm' : ''}" style="--bs:var(--${SECTOR[b.cat] || 'ima'})"><b>${esc(b.name)}</b>${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`; }
+  // Cor de cada marca: [fundo, letra, faixa]. Aproximadas, sem manual oficial. O nome vai na nossa letra: nada de logo.
+  const MARCA_COR = {
+    itau: ['#EC7000', '#111111', '#003399'], bradesco: ['#CC092F', '#FFFFFF', '#8A0620'], bb: ['#FCEB00', '#003DA5', '#003DA5'], caixa: ['#005CA9', '#FFFFFF', '#F39200'],
+    santander: ['#D90000', '#FFFFFF', '#8F0000'], nubank: ['#820AD1', '#FFFFFF', '#B65CF0'], picpay: ['#21C25E', '#0B2414', '#0B7A37'],
+    cocacola: ['#E1061B', '#FFFFFF', '#FFFFFF'], guarana: ['#00703C', '#FFFFFF', '#E4002B'], pepsi: ['#004B93', '#FFFFFF', '#E32934'], gatorade: ['#FF6900', '#111111', '#111111'],
+    sadia: ['#D0121B', '#FFFFFF', '#FFD100'], seara: ['#C93A08', '#FFFFFF', '#FFB81C'], nestle: ['#63513D', '#FFFFFF', '#B8A68F'], piracanjuba: ['#0054A6', '#FFFFFF', '#E4002B'],
+    samsung: ['#1428A0', '#FFFFFF', '#6C7BE0'], motorola: ['#001428', '#FFFFFF', '#5C92FA'],
+    vivo: ['#660099', '#FFFFFF', '#B44DE0'], claro: ['#DA291C', '#FFFFFF', '#8F150C'], tim: ['#004691', '#FFFFFF', '#EB0028'],
+    mercadolivre: ['#FFE600', '#2D3277', '#2D3277'], magalu: ['#0072D9', '#FFFFFF', '#FF2D78'], casasbahia: ['#0B3B9E', '#FFFFFF', '#E4002B'], renner: ['#D5001C', '#FFFFFF', '#111111'],
+    natura: ['#F4792B', '#111111', '#FFC20E'], boticario: ['#00503C', '#FFFFFF', '#C8A45C'], ype: ['#0057B8', '#FFFFFF', '#FFD100'],
+    petrobras: ['#007A3D', '#FFFFFF', '#FDC82F'], ipiranga: ['#FFD500', '#003DA5', '#003DA5'],
+    latam: ['#1B0088', '#FFFFFF', '#ED1650'], gol: ['#FF7020', '#111111', '#7A7A7A'], azul: ['#012A5E', '#FFFFFF', '#00A3E0'],
+    unimed: ['#00804F', '#FFFFFF', '#B1D34B'], localiza: ['#00743F', '#FFFFFF', '#9BD770'], fiat: ['#A6192E', '#FFFFFF', '#E0E0E0'], ifood: ['#D8121F', '#FFFFFF', '#FFFFFF']
+  };
+  const marcaCss = b => { const c = MARCA_COR[b.id]; return c ? `--mf:${c[0]};--mt:${c[1]};--bs:${c[2]}` : `--bs:var(--${SECTOR[b.cat] || 'ima'})`; };
+  function brandMark(b, sm) { return `<span class="brandmark ${sm ? 'sm' : ''}" style="${marcaCss(b)}"><b>${esc(b.name)}</b>${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`; }
   function seasonsLbl(r) { const s = Math.round(r / 12); return s >= 1 ? `${s} ${plural(s, 'temporada', 'temporadas')}` : `${r} ${plural(r, 'mês', 'meses')}`; }
   // Mes e ano da ultima parcela: o contrato paga 12 parcelas por temporada, de janeiro a dezembro.
   function fimContrato(meses) { const i0 = S.seasonOver ? 12 : T.monthOf(S.year, S.round); const i = i0 + meses - 1; return `${T.MES[i % 12]} de ${S.year + Math.floor(i / 12)}`; }
   function sponsorCard() {
     const exV = 15;
-    const offers = S.sponsorOffers || []; const renew = (S.history || []).length > 0 || S.round > 0;
+    const offers = S.sponsorOffers || []; const renew = (S.history || []).length > 0;
     const perf = G.sponsorPerf(S); const pp = Math.round((perf - 1) * 100);
     return `<section class="card spons" id="spons"><div class="head"><h2>Propostas de patrocínio${hint(SPONS_TIP)}</h2><span class="tag gold">Decisão pendente</span></div>
-      <p class="small" style="margin:0 0 4px">${renew ? 'O contrato anterior acabou. ' : ''}Três marcas querem estampar a camisa do ${esc(club(me()).name)}. Escolha uma para começar a jogar. A escolha vale até o fim do contrato: não dá para trocar no meio.</p>
+      <p class="small" style="margin:0 0 4px">${renew ? 'O contrato anterior acabou. ' : ''}Três marcas querem estampar a camisa do ${esc(club(me()).name)}. Escolha uma para seguir na temporada. A escolha vale até o fim do contrato: não dá para trocar no meio.</p>
       ${renew && pp ? `<p class="tiny muted" style="margin:0 0 4px">A campanha ${pp > 0 ? 'valorizou' : 'desvalorizou'} as propostas em ${Math.abs(pp)}%.</p>` : ''}
-      <div class="offers">${offers.map((o, i) => `<article class="offer" style="--bs:var(--${SECTOR[o.brand.cat] || 'ima'})">
+      <div class="offers">${offers.map((o, i) => `<article class="offer" style="${marcaCss(o.brand)};border-top-color:${(MARCA_COR[o.brand.id] || ['var(--linha)'])[0]}">
         ${brandMark(o.brand)}
         <span class="tag ${o.kind === 'alto' ? 'gold' : o.kind === 'longo' ? 'blue' : o.kind === 'titulo' ? 'gold' : 'good'}">${o.label}</span>
         <div class="fin small">
@@ -981,7 +995,7 @@
           ? `<div class="stack" style="gap:6px"><p class="small" style="margin:0"><b>Não dá para trocar depois.</b> ${esc(o.brand.name)} fica na camisa até ${fimContrato(o.rounds)}.</p><button class="btn primary block" data-act="signSponsor" data-i="${i}">Confirmar com ${esc(o.brand.name)}</button><button class="btn ghost block" data-act="spConfNao">Voltar e comparar</button></div>`
           : `<button class="btn primary block" data-act="spConf" data-i="${i}">Escolher ${esc(o.brand.name)}</button>`}
       </article>`).join('')}</div>
-      <p class="tiny muted" style="margin:10px 0 0">A cota de TV continua entrando todo mês; o patrocínio vem por cima. Empresas citadas só pelo nome, sem logo e sem vínculo real com o jogo.</p></section>`;
+      <p class="tiny muted" style="margin:10px 0 0">A cota de TV continua entrando todo mês; o patrocínio vem por cima. Empresas citadas pelo nome e pela cor, sem logo e sem vínculo real com o jogo.</p></section>`;
   }
   function sponsorRows() {
     const sp = S.sponsor; if (!sp) return `<span>Patrocínio</span><b class="muted">sem contrato</b>`;
@@ -1710,7 +1724,7 @@
     return `<section class="card"><div class="head"><h2>Finanças${hint('O que entra e sai todo mês de forma fixa. Bilheteria, bicho, bônus e cotas variam conforme a temporada.')}</h2></div>
       <div class="caixao ${c.cash < 0 ? 'neg' : ''}"><span class="eyebrow">Caixa hoje</span><b class="num">${fmt(c.cash)}</b></div>
       <div class="eyebrow grp">Entra por mês</div>
-      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio · ${esc(sp.brand.name)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado a cada fim de semana, convertida em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
+      <div class="fin"><span>Cota de TV</span><b class="num pos-c">+${fmt(c.tv || 0)}</b>${sp ? `<span>Patrocínio ${brandMark(sp.brand, true)}</span><b class="num pos-c">+${fmt(spPer)}</b>` : '<span>Patrocínio</span><b class="muted">sem contrato</b>'}<span>Loja (estimativa)${hint('Média do que a loja tem deixado a cada fim de semana, convertida em mês.')}</span><b class="num ${lojaMes > 0 ? 'pos-c' : 'muted'}">${lojaMes > 0 ? '+' : ''}${fmt(lojaMes)}</b><span>Bilheteria (estimativa)${hint('Média dos últimos jogos em casa vezes os jogos em casa que faltam no mês. Muda com a fase do time e o preço do ingresso.')}</span><b class="num ${bilhMes > 0 ? 'pos-c' : 'muted'}">${bilhMes > 0 ? '+' + fmt(bilhMes) : 'sem jogo em casa ainda'}</b><span class="tot">Entra por mês</span><b class="tot num pos-c">+${fmt(entra)}</b></div>
       <div class="eyebrow grp">Sai por mês</div>
       <div class="fin"><span>Folha salarial</span><b class="num neg-c">−${fmt(wb)}</b><span>Manutenção da estrutura</span><b class="num ${maintMes ? 'neg-c' : ''}">${maintMes ? '−' + fmt(maintMes) : 'R$ 0'}</b><span class="tot">Sai por mês</span><b class="tot num neg-c">−${fmt(sai)}</b></div>
       <div class="saldo-mes ${saldo < 0 ? 'neg' : 'pos'}"><div><b>Saldo do mês</b><p class="tiny" style="margin:2px 0 0">${saldo >= 0 ? `No mês cheio sobra cerca de ${fmt(saldo)}.` : `No mês cheio faltam cerca de ${fmt(-saldo)}. ${c.cash <= 0 ? 'O caixa já está negativo: segure os gastos.' : mesesDeCaixa < 6 ? `O caixa de hoje cobre só ${mesesDeCaixa} ${plural(mesesDeCaixa, 'mês', 'meses')} assim. Segure os gastos.` : `O caixa de hoje cobre ${mesesDeCaixa >= 24 ? 'mais de 2 anos' : mesesDeCaixa + ' meses'} assim, sem contar prêmios.`}`}</p></div><b class="num">${saldo >= 0 ? '+' : '−'}${fmt(Math.abs(saldo))}</b></div>
@@ -2386,7 +2400,7 @@
       afterSim(reps);
     },
     onbPersona: el => { U.onb.persona = el.dataset.v; render(); },
-    onbStart: () => { const nm = (document.getElementById('coach-name').value || '').trim() || 'Técnico'; S = G.newCareer((Date.now() & 0x7fffffff) >>> 0, U.onb.club, nm, U.onb.persona); S.coach.avatar = U.onb.avatar || randomAvatar(); G.abreSponsor(S); U.view = 'central'; save(); render(); window.scrollTo(0, 0); },
+    onbStart: () => { const nm = (document.getElementById('coach-name').value || '').trim() || 'Técnico'; S = G.newCareer((Date.now() & 0x7fffffff) >>> 0, U.onb.club, nm, U.onb.persona); S.coach.avatar = U.onb.avatar || randomAvatar(); U.view = 'central'; save(); render(); window.scrollTo(0, 0); },
     contaModo: el => { U.conta.modo = el.dataset.v; U.conta.erro = ''; render(); },
     contaVoltar: () => { U.boot = 'jogo'; U.conta.gate = false; render(); window.scrollTo(0, 0); },
     indicar: el => { compartilharIndicacao(el.dataset.k || 'geral'); },
