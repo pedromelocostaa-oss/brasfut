@@ -159,13 +159,17 @@ def _chave(*partes):
     t = ' '.join(partes).lower()
     return ''.join(c for c in unicodedata.normalize('NFD', t) if unicodedata.category(c) != 'Mn')
 
+# O Windows não aceita arquivo chamado CON.png (nome reservado). Mesma regra do arqEscudo no ui.js.
+def _arq_escudo(sig):
+    return 'CON_' if sig == 'CON' else sig
+
 SERIE = {'A': 'Série A', 'B': 'Série B', 'C': 'Série C', 'D': 'Série D'}
 cards = []
 for sig, nome, cidade, uf, serie, cor1, cor2, cap, fan, estadio in sorted(CLUBES, key=lambda c: (c[4], c[1])):
     busca = _chave(nome, sig, cidade, uf, estadio)
     cards.append(
         f'<a class="clube" href="/jogar/?clube={sig}" data-s="{serie}" data-b="{busca}">'
-        f'<span class="sig"><img src="/jogar/escudos/{sig}.png" alt="" width="34" height="34" loading="lazy" decoding="async"'
+        f'<span class="sig"><img src="/jogar/escudos/{_arq_escudo(sig)}.png" alt="" width="34" height="34" loading="lazy" decoding="async"'
         f' onerror="this.closest(\'.sig\').className=\'sig sem-img\'">'
         f'<i style="background:{_sigla(cor1)[0]};color:{_sigla(cor1)[1]};box-shadow:inset 0 -4px 0 {cor2}">{sig}</i></span>'
         f'<span class="nm"><b>{nome}</b><span>{SERIE[serie]} · {uf}</span></span></a>')
