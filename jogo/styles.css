@@ -515,6 +515,9 @@ input.txt { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12
 .brandmark span { font-size: 12px; font-weight: 700; opacity: .85; }
 .brandmark.sm { display: inline-grid; padding: 3px 8px; border-radius: 6px; }
 .brandmark.sm b { font-size: 15px; }
+.brandmark.logo { background: #FFFFFF; color: #3A4A43; box-shadow: inset 0 0 0 1px var(--linha); }
+.brandmark.logo img { display: block; height: 40px; width: 100%; max-width: 190px; object-fit: contain; object-position: left center; }
+.brandmark.logo.sm img { height: 20px; max-width: 90px; }
 
 /* ---------- ajuda: (i) ao passar o mouse no computador, no toque no celular ---------- */
 .hint { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; vertical-align: middle; position: relative; top: -2px; border-radius: 50%; color: currentColor; opacity: .55; cursor: help; text-transform: none; letter-spacing: 0; }

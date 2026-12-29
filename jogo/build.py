@@ -7,7 +7,19 @@ raiz = d.parent / 'app'
 app = raiz / 'jogar'
 css = (d / 'styles.css').read_text()
 files = ('nativo.js', 'rosters.js', 'clubs.js', 'foreign.js', 'engine.js', 'comps.js', 'analise.js', 'game.js', 'nuvem.js', 'ui.js')
-scripts = '\n'.join(f'<script>\n{(d / f).read_text()}\n</script>' for f in files)
+# Logo de patrocinador: um arquivo por marca em app/jogar/patrocinadores/<id>.svg (ou .png, .webp), com o id de BRANDS.
+# Só entra arquivo de marca que autorizou o uso. Sem arquivo, o jogo mostra o nome com a cor da marca.
+# O ?v= muda quando o arquivo muda, porque o navegador guarda imagem por um ano.
+_marcas = set(re.findall(r"\['(\w+)', '", (d / 'game.js').read_text().split('const BRANDS = [')[1].split('].map(')[0]))
+logos = {}
+for f in sorted((app / 'patrocinadores').glob('*.*')):
+    if f.stem not in _marcas or f.suffix not in ('.svg', '.png', '.webp'):
+        raise SystemExit(f'Logo fora do padrão: {f.name}. Use um destes nomes: ' + ', '.join(sorted(_marcas)))
+    logos[f.stem] = f'{f.name}?v={hashlib.sha1(f.read_bytes()).hexdigest()[:8]}'
+fontes = {f: (d / f).read_text() for f in files}
+assert fontes['ui.js'].count('const MARCA_LOGO = {};') == 1
+fontes['ui.js'] = fontes['ui.js'].replace('const MARCA_LOGO = {};', f'const MARCA_LOGO = {logos};')
+scripts = '\n'.join(f'<script>\n{fontes[f]}\n</script>' for f in files)
 DESC = 'Manager de futebol brasileiro: Séries A a D, Copa do Brasil, estaduais, Libertadores e Sul-Americana.'
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
@@ -177,4 +189,4 @@ for sig, nome, cidade, uf, serie, cor1, cor2, cap, fan, estadio in sorted(CLUBES
 site = (d / 'site.html').read_text().replace('<!--CLUBES-->', '\n'.join(cards))
 (raiz / 'index.html').write_text(site)
 
-print('site', len(site), '|', len(CLUBES), 'clubes |', 'artifact', len(frag), '| pwa', len(pwa), '| versão do cache', ver)
+print('site', len(site), '|', len(CLUBES), 'clubes |', 'artifact', len(frag), '| pwa', len(pwa), '| versão do cache', ver, '| logos', len(logos), 'de', len(_marcas))

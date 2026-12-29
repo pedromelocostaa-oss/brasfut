@@ -521,6 +521,9 @@ input.txt { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12
 .brandmark span { font-size: 12px; font-weight: 700; opacity: .85; }
 .brandmark.sm { display: inline-grid; padding: 3px 8px; border-radius: 6px; }
 .brandmark.sm b { font-size: 15px; }
+.brandmark.logo { background: #FFFFFF; color: #3A4A43; box-shadow: inset 0 0 0 1px var(--linha); }
+.brandmark.logo img { display: block; height: 40px; width: 100%; max-width: 190px; object-fit: contain; object-position: left center; }
+.brandmark.logo.sm img { height: 20px; max-width: 90px; }
 
 /* ---------- ajuda: (i) ao passar o mouse no computador, no toque no celular ---------- */
 .hint { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; vertical-align: middle; position: relative; top: -2px; border-radius: 50%; color: currentColor; opacity: .55; cursor: help; text-transform: none; letter-spacing: 0; }
@@ -5436,7 +5439,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
     unimed: ['#00804F', '#FFFFFF', '#B1D34B'], localiza: ['#00743F', '#FFFFFF', '#9BD770'], fiat: ['#A6192E', '#FFFFFF', '#E0E0E0'], ifood: ['#D8121F', '#FFFFFF', '#FFFFFF']
   };
   const marcaCss = b => { const c = MARCA_COR[b.id]; return c ? `--mf:${c[0]};--mt:${c[1]};--bs:${c[2]}` : `--bs:var(--${SECTOR[b.cat] || 'ima'})`; };
-  function brandMark(b, sm) { return `<span class="brandmark ${sm ? 'sm' : ''}" style="${marcaCss(b)}"><b>${esc(b.name)}</b>${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`; }
+  // Preenchido pelo build.py com os arquivos de app/jogar/patrocinadores. Se a imagem falhar, volta o nome com a cor.
+  const MARCA_LOGO = {};
+  const logoCaiu = "const m=this.closest('.brandmark');m.classList.remove('logo');this.replaceWith(Object.assign(document.createElement('b'),{textContent:this.alt}))";
+  function brandMark(b, sm) {
+    const arq = MARCA_LOGO[b.id];
+    if (arq) return `<span class="brandmark logo ${sm ? 'sm' : ''}" style="${marcaCss(b)}"><img src="patrocinadores/${arq}" alt="${esc(b.name)}" onerror="${logoCaiu}">${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`;
+    return `<span class="brandmark ${sm ? 'sm' : ''}" style="${marcaCss(b)}"><b>${esc(b.name)}</b>${sm ? '' : `<span>${esc(b.cat)}</span>`}</span>`;
+  }
   function seasonsLbl(r) { const s = Math.round(r / 12); return s >= 1 ? `${s} ${plural(s, 'temporada', 'temporadas')}` : `${r} ${plural(r, 'mês', 'meses')}`; }
   // Mes e ano da ultima parcela: o contrato paga 12 parcelas por temporada, de janeiro a dezembro.
   function fimContrato(meses) { const i0 = S.seasonOver ? 12 : T.monthOf(S.year, S.round); const i = i0 + meses - 1; return `${T.MES[i % 12]} de ${S.year + Math.floor(i / 12)}`; }
@@ -5468,7 +5478,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
           ? `<div class="stack" style="gap:6px"><p class="small" style="margin:0"><b>Não dá para trocar depois.</b> ${esc(o.brand.name)} fica na camisa até ${fimContrato(o.rounds)}.</p><button class="btn primary block" data-act="signSponsor" data-i="${i}">Confirmar com ${esc(o.brand.name)}</button><button class="btn ghost block" data-act="spConfNao">Voltar e comparar</button></div>`
           : `<button class="btn primary block" data-act="spConf" data-i="${i}">Escolher ${esc(o.brand.name)}</button>`}
       </article>`).join('')}</div>
-      <p class="tiny muted" style="margin:10px 0 0">A cota de TV continua entrando todo mês; o patrocínio vem por cima. Empresas citadas pelo nome e pela cor, sem logo e sem vínculo real com o jogo.</p></section>`;
+      <p class="tiny muted" style="margin:10px 0 0">A cota de TV continua entrando todo mês; o patrocínio vem por cima. ${offers.some(o => MARCA_LOGO[o.brand.id]) ? 'As marcas são das empresas donas. O patrocínio existe só dentro do jogo.' : 'Empresas citadas pelo nome e pela cor, sem logo e sem vínculo real com o jogo.'}</p></section>`;
   }
   function sponsorRows() {
     const sp = S.sponsor; if (!sp) return `<span>Patrocínio</span><b class="muted">sem contrato</b>`;
